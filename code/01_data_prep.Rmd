@@ -1,0 +1,85 @@
+#load packages
+```{r}
+library(tidyverse)   # dplyr, ggplot2, readr, tidyr, forcats: data wrangling and plotting
+library(here)        # file paths relative to the project root
+
+library(janitor)     # clean_names() and tabyl(); helpful because the CSV has mixed-case names like NightAvgSBP_1
+library(naniar)      # miss_var_summary(), gg_miss_upset(), vis_miss()
+library(skimr)       # skim() gives a fast per-variable overview with missingness and distributions
+library(digest)      # file checksums (digest(file = ..., algo = "md5")) for the traceability section
+```
+
+#load data
+```{r}
+raw_path <- here("data", "raw", "CHESS_database_revise.csv")
+
+dat_raw <- read_csv(raw_path)
+```
+#check duplicates
+```{r}
+names(dat_raw)[duplicated(names(dat_raw)) | grepl("\\.\\.\\.", names(dat_raw))]
+dat <- dat_raw %>% clean_names()
+names(dat)   # e.g. night_avg_sbp_1, day_avg_sbp_2, siteid, subjid
+```
+#check trial structure
+```{r}
+nrow(dat)                          # proposal says ~1,666
+n_distinct(dat$subjid)             # equals nrow if no duplicate participants
+n_distinct(dat$siteid)             # expect 41
+
+# each site should belong to exactly one arm
+dat %>% distinct(siteid, group) %>% count(siteid) %>% filter(n > 1)
+
+# centers and participants per arm
+dat %>% distinct(siteid, group) %>% count(group)
+dat %>% count(group)
+
+# cluster sizes
+dat %>% count(siteid, group) %>% group_by(group) %>%
+  summarise(min = min(n), median = median(n), max = max(n))
+
+```
+
+#edit the variables to be more interpretable bsed on the dryad readme
+```{r}
+dat <- dat %>%
+  mutate(
+    arm     = factor(group, levels = c(3, 2), labels = c("Control", "Intervention")),
+    site    = factor(siteid),
+    dm      = factor(dm, levels = c(0, 1), labels = c("No", "Yes")),
+    across(c(dylipid, chd, stroke, smk, alc, acti),
+           ~ factor(.x, levels = c(0, 1), labels = c("No", "Yes")))
+  )
+```
+
+#change virables to be more descirptive
+```{r}
+dat <- dat %>%
+  rename(
+    night_sbp_0 = night_avg_sbp_1, night_sbp_12 = night_avg_sbp_2,
+    day_sbp_0   = day_avg_sbp_1,   day_sbp_12   = day_avg_sbp_2
+  ) %>%
+  mutate(
+    night_chg   = night_sbp_12 - night_sbp_0,   # descriptives only
+    day_chg     = day_sbp_12 - day_sbp_0,
+    miss_night12 = is.na(night_sbp_12),
+    miss_day12   = is.na(day_sbp_12),
+    miss_night0  = is.na(night_sbp_0)
+  )
+```
+
+#assess missing
+```{r}
+miss_var_summary(dat)
+
+dat %>% group_by(arm) %>%
+  summarise(n = n(),
+            n_night12 = sum(!is.na(night_sbp_12)),
+            pct_miss_night12 = mean(is.na(night_sbp_12)) * 100)
+
+dat %>% group_by(site, arm) %>%
+  summarise(pct_miss = mean(is.na(night_sbp_12)) * 100, .groups = "drop") %>%
+  arrange(desc(pct_miss))
+```
+
+
