@@ -1,0 +1,14 @@
+item,value
+raw_file,CHESS_database_revise.csv
+raw_md5,ede69c1e1e2144940a04c31126e8cd58
+dryad_doi,10.5061/dryad.18931zdb7
+registration,NCT05605418
+set_implausible_to_na,FALSE
+sbp_range,60-260
+seed,20260101
+n_rows,1666
+n_sites,41
+n_pop_itt,1666
+n_pop_night_cc,1639
+built_on,2026-11-24
+r_version,R version 4.4.1 (2024-06-14)

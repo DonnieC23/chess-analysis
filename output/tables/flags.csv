@@ -1,0 +1,11 @@
+Check,Control,Intervention
+flag_night_sbp_0,0,0
+flag_night_sbp_12,0,0
+flag_day_sbp_0,0,0
+flag_day_sbp_12,0,0
+flag_night_dbp_0,0,0
+flag_night_dbp_12,0,0
+flag_hr_0,0,0
+flag_hr_12,0,0
+note_reverse_dip_0,225,236
+note_reverse_dip_12,270,265

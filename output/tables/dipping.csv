@@ -1,0 +1,9 @@
+Time,Dipping status,Control,Intervention
+Baseline,Reverse dipper (<0%),225 (27.5%),236 (27.8%)
+Baseline,Non-dipper (0 to <10%),408 (49.9%),430 (50.7%)
+Baseline,Dipper (10 to <20%),165 (20.2%),163 (19.2%)
+Baseline,Extreme dipper (>=20%),20 (2.4%),19 (2.2%)
+12 months,Reverse dipper (<0%),270 (33.6%),265 (31.7%)
+12 months,Non-dipper (0 to <10%),427 (53.2%),453 (54.2%)
+12 months,Dipper (10 to <20%),102 (12.7%),110 (13.2%)
+12 months,Extreme dipper (>=20%),4 (0.5%),8 (1.0%)

@@ -1,0 +1,297 @@
+---
+title: "CHESS Trial Secondary Analysis: Descriptive Summaries"
+subtitle: "Nighttime systolic blood pressure at 12 months"
+author: "Yuchen Xu and Donovan Carmichael"
+date: "`r format(Sys.Date(), '%B %d, %Y')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: hide
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 7, fig.height = 4.5, dpi = 150)
+```
+
+# 0. Purpose
+
+Descriptive statistics only: no treatment-effect estimates, confidence intervals,
+or p-values (inference is in `code/03_primary_night.R`). Input is
+`data/derived/analysis_dataset.rds` from `01_data_prep_2.Rmd`.
+
+* CHESS randomized **healthcare centers**, so participants within a center are correlated. Pooled summaries below ignore this.
+* Baseline balance uses **standardized mean differences (SMDs)**, not p-values. Under randomization, differences are chance. `|SMD| > 0.10` is flagged with `*`. SMD = (second column - first column) / pooled SD.
+
+```{r packages}
+library(tidyverse)
+library(here)
+library(knitr)
+
+d <- readRDS(here("data", "derived", "analysis_dataset.rds")) %>%
+  mutate(arm = factor(as.character(arm), levels = c("Control", "Intervention")),
+         site = factor(site))
+
+stopifnot(!anyNA(d$arm), !anyNA(d$site), !anyDuplicated(d$subjid))
+itt  <- d %>% filter(pop_itt)
+prim <- d %>% filter(pop_night_cc)
+pal  <- c(Control = "#4C78A8", Intervention = "#E45756")
+cat("Participants:", nrow(d), " Centers:", n_distinct(d$site), "\n")
+```
+
+```{r helpers}
+fmt_ms <- function(x) sprintf("%.1f (%.1f)", mean(x, na.rm = TRUE), sd(x, na.rm = TRUE))
+fmt_np <- function(n, N) sprintf("%d (%.1f%%)", n, 100 * n / N)
+
+smd_cont <- function(x1, x2) {
+  s <- sqrt((var(x1, na.rm = TRUE) + var(x2, na.rm = TRUE)) / 2)
+  if (is.na(s) || s == 0) NA_real_ else (mean(x2, na.rm = TRUE) - mean(x1, na.rm = TRUE)) / s
+}
+smd_bin <- function(p1, p2) {
+  s <- sqrt((p1 * (1 - p1) + p2 * (1 - p2)) / 2)
+  if (is.na(s) || s == 0) NA_real_ else (p2 - p1) / s
+}
+
+# Two-group baseline table: mean (SD) or n (%) per group, plus SMD
+make_table1 <- function(data, group, conts, cats) {
+  g <- droplevels(data[[group]]); lv <- levels(g)
+  i1 <- which(g == lv[1]); i2 <- which(g == lv[2])
+
+  cont <- map_dfr(conts, function(v) {
+    x1 <- data[[v]][i1]; x2 <- data[[v]][i2]
+    tibble(variable = v, level = "Mean (SD)", c1 = fmt_ms(x1), c2 = fmt_ms(x2),
+           smd = smd_cont(x1, x2))
+  })
+  cat <- map_dfr(cats, function(v) {
+    f1 <- data[[v]][i1]; f2 <- data[[v]][i2]
+    levs <- levels(droplevels(data[[v]][c(i1, i2)]))
+    if (setequal(levs, c("No", "Yes"))) levs <- "Yes"       # event level only
+    N1 <- sum(!is.na(f1)); N2 <- sum(!is.na(f2))
+    map_dfr(levs, function(l) {
+      n1 <- sum(f1 == l, na.rm = TRUE); n2 <- sum(f2 == l, na.rm = TRUE)
+      tibble(variable = v, level = l, c1 = fmt_np(n1, N1), c2 = fmt_np(n2, N2),
+             smd = smd_bin(n1 / N1, n2 / N2))
+    })
+  })
+  res <- bind_rows(tibble(variable = "N", level = "", c1 = as.character(length(i1)),
+                          c2 = as.character(length(i2)), smd = NA_real_), cont, cat)
+  names(res)[3:4] <- lv
+  res
+}
+
+show_t1 <- function(tab, caption) {
+  tab %>%
+    mutate(variable = if_else(duplicated(variable), "", variable),
+           smd = ifelse(is.na(smd), "",
+                        sprintf("%.2f%s", smd, ifelse(abs(smd) > 0.10, " *", "")))) %>%
+    rename(Variable = variable, Level = level, SMD = smd) %>%
+    kable(caption = caption, align = "llrrr")
+}
+```
+
+# 1. Participant flow
+
+The primary set (`pop_night_cc`) requires both baseline and 12-month night SBP.
+
+```{r flow}
+d %>% group_by(Arm = arm) %>%
+  summarise(`Centers randomized`          = n_distinct(site),
+            `Participants randomized`     = n(),
+            `12m night SBP observed`      = sum(!miss_night12),
+            `Primary set (both observed)` = sum(pop_night_cc),
+            `% excluded from primary set` = round(100 * mean(!pop_night_cc), 1),
+            `Centers in primary set`      = n_distinct(site[pop_night_cc]),
+            .groups = "drop") %>%
+  pivot_longer(-Arm, names_to = "Item", values_to = "v") %>%
+  mutate(v = as.character(v)) %>%
+  pivot_wider(names_from = Arm, values_from = v) %>%
+  kable(caption = "Participant flow into the primary analysis set, by arm")
+```
+
+# 2. Cluster structure and crude ICC
+
+Unequal cluster sizes and a high ICC both inflate the design effect
+(`1 + (mean cluster size - 1) x ICC`). These ICCs are crude (one-way ANOVA
+estimator, unadjusted). The model-based ICC is in the primary script. The
+baseline ICC is cleanest, since it predates any intervention effect.
+
+```{r cluster}
+site_tab <- d %>% group_by(site, arm) %>%
+  summarise(n_randomized = n(), n_primary = sum(pop_night_cc),
+            pct_missing_12 = 100 * mean(miss_night12), .groups = "drop")
+
+site_tab %>% group_by(Arm = arm) %>%
+  summarise(Centers = n(), Mean = mean(n_randomized), SD = sd(n_randomized),
+            Min = min(n_randomized), Median = median(n_randomized),
+            Max = max(n_randomized), .groups = "drop") %>%
+  kable(digits = 1, caption = "Participants randomized per center, by arm")
+
+anova_icc <- function(y, g) {
+  ok <- !is.na(y) & !is.na(g); y <- y[ok]; g <- droplevels(g[ok])
+  k <- nlevels(g); N <- length(y); nj <- as.numeric(table(g))
+  fit <- anova(lm(y ~ g))
+  msb <- fit["g", "Mean Sq"]; msw <- fit["Residuals", "Mean Sq"]
+  m0 <- (N - sum(nj^2) / N) / (k - 1)
+  tibble(Participants = N, Centers = k, ICC = (msb - msw) / (msb + (m0 - 1) * msw),
+         `Design effect` = 1 + (N / k - 1) * ICC)
+}
+
+ctl <- d$arm == "Control"
+bind_rows(
+  anova_icc(d$night_sbp_0, d$site)            %>% mutate(Measure = "Night SBP, baseline (all)"),
+  anova_icc(d$night_sbp_12[ctl],  d$site[ctl])  %>% mutate(Measure = "Night SBP, 12m, Control"),
+  anova_icc(d$night_sbp_12[!ctl], d$site[!ctl]) %>% mutate(Measure = "Night SBP, 12m, Intervention")
+) %>% select(Measure, everything()) %>%
+  kable(digits = 3, caption = "Crude ICC and approximate design effect")
+```
+
+# 3. Baseline characteristics
+
+## 3.1 ITT population, by arm
+
+```{r table1}
+conts <- c("bmi", "office_sbp_0", "night_sbp_0", "day_sbp_0", "hr_0")
+cats  <- c("age_group", "gender", "edugp", "dm", "dylipid", "chd", "stroke",
+           "smk", "alc", "acti")
+
+t1_itt <- make_table1(itt, "arm", conts, cats)
+show_t1(t1_itt, "Baseline characteristics, ITT. Mean (SD) or n (%). * = |SMD| > 0.10")
+```
+
+## 3.2 With vs without 12-month night SBP
+
+Differences show who was lost to follow-up, which is informal evidence on
+whether missingness depends on observed characteristics (relevant to the
+missing-at-random assumption behind the imputation analysis). SMDs compare
+"Missing" against "Observed".
+
+```{r table1-fu}
+itt_fu <- itt %>%
+  mutate(followup = factor(ifelse(miss_night12, "Missing 12m night SBP",
+                                  "Observed 12m night SBP"),
+                           levels = c("Observed 12m night SBP", "Missing 12m night SBP")))
+t1_fu <- make_table1(itt_fu, "followup", conts, cats)
+show_t1(t1_fu, "Baseline characteristics by availability of 12-month night SBP (ITT)")
+```
+
+# 4. Outcomes
+
+Statistics use all participants with an observed value, so `n` varies. These are
+crude pooled summaries that ignore clustering, not treatment-effect estimates.
+
+```{r outcomes}
+outcome_vars <- c("night_sbp_0", "night_sbp_12", "night_chg",
+                  "day_sbp_0", "day_sbp_12", "day_chg")
+labs <- c(night_sbp_0 = "Night SBP, baseline", night_sbp_12 = "Night SBP, 12 months",
+          night_chg = "Night SBP change", day_sbp_0 = "Day SBP, baseline",
+          day_sbp_12 = "Day SBP, 12 months", day_chg = "Day SBP change")
+
+itt %>% select(arm, all_of(outcome_vars)) %>%
+  pivot_longer(-arm, names_to = "variable", values_to = "value") %>%
+  group_by(variable, arm) %>%
+  summarise(n = sum(!is.na(value)), `Mean (SD)` = fmt_ms(value),
+            Median = round(median(value, na.rm = TRUE), 1), .groups = "drop") %>%
+  mutate(Variable = unname(labs[variable]),
+         variable = factor(variable, levels = outcome_vars)) %>%
+  arrange(variable, arm) %>%
+  mutate(Variable = if_else(duplicated(Variable), "", Variable)) %>%
+  select(Variable, Arm = arm, n, `Mean (SD)`, Median) %>%
+  kable(caption = "Observed SBP (mmHg) by arm, ITT population")
+```
+
+# 5. Figures
+
+```{r long-sbp}
+long_sbp <- d %>%
+  select(subjid, arm, night_sbp_0, night_sbp_12, day_sbp_0, day_sbp_12) %>%
+  pivot_longer(-c(subjid, arm), names_to = c("period", "time"),
+               names_pattern = "(night|day)_sbp_(0|12)", values_to = "sbp") %>%
+  mutate(period = factor(period, c("night", "day"), c("Nighttime", "Daytime")),
+         time   = factor(time, c("0", "12"), c("Baseline", "12 months"))) %>%
+  filter(!is.na(sbp))
+```
+
+```{r fig-box, fig.height=5.5}
+ggplot(long_sbp, aes(arm, sbp, fill = arm)) +
+  geom_boxplot(outlier.size = 0.6) +
+  facet_grid(period ~ time) +
+  scale_fill_manual(values = pal) +
+  labs(x = NULL, y = "Systolic BP (mmHg)", title = "Ambulatory SBP by arm and time") +
+  theme_bw() + theme(legend.position = "none")
+```
+
+The scatter below checks the baseline-adjusted model: roughly parallel arm lines
+support adjusting for baseline SBP.
+
+```{r fig-scatter}
+bind_rows(
+  prim %>% transmute(arm, period = "Nighttime", base = night_sbp_0, fu = night_sbp_12),
+  d %>% filter(!is.na(day_sbp_0), !is.na(day_sbp_12)) %>%
+    transmute(arm, period = "Daytime", base = day_sbp_0, fu = day_sbp_12)) %>%
+  ggplot(aes(base, fu, colour = arm)) +
+  geom_point(alpha = 0.25, size = 0.8) +
+  geom_smooth(method = "lm", se = FALSE) +
+  geom_abline(slope = 1, intercept = 0, linetype = 2, colour = "grey40") +
+  facet_wrap(~ period) +
+  scale_colour_manual(values = pal) +
+  labs(x = "Baseline SBP (mmHg)", y = "12-month SBP (mmHg)", colour = NULL,
+       title = "12-month vs baseline SBP", subtitle = "Dashed line: no change") +
+  theme_bw()
+```
+
+```{r fig-site, fig.height=7}
+prim %>% group_by(site, arm) %>%
+  summarise(m0 = mean(night_sbp_0), m12 = mean(night_sbp_12), .groups = "drop") %>%
+  mutate(site = fct_reorder(site, m0)) %>%
+  ggplot(aes(y = site, colour = arm)) +
+  geom_segment(aes(x = m0, xend = m12, yend = site), alpha = 0.6) +
+  geom_point(aes(x = m0), shape = 1, size = 2) +
+  geom_point(aes(x = m12), size = 2) +
+  scale_colour_manual(values = pal) +
+  labs(x = "Mean night SBP (mmHg)", y = "Center", colour = NULL,
+       title = "Center means: baseline (open) to 12 months (filled)",
+       subtitle = "Primary set; spread of baseline means is the visual counterpart of the ICC") +
+  theme_bw()
+```
+
+# 6. Missing data
+
+Differential loss to follow-up between arms is the main threat to the ITT
+interpretation. A formal cluster-aware comparison belongs in the analysis stage.
+
+```{r missing}
+miss_vars <- c("night_sbp_0", "night_sbp_12", "day_sbp_0", "day_sbp_12", "bmi")
+
+d %>% select(arm, all_of(miss_vars)) %>%
+  pivot_longer(-arm, names_to = "Variable", values_to = "value") %>%
+  group_by(Variable, arm) %>%
+  summarise(cell = fmt_np(sum(is.na(value)), n()), .groups = "drop") %>%
+  pivot_wider(names_from = arm, values_from = cell) %>%
+  mutate(Variable = factor(Variable, levels = miss_vars)) %>% arrange(Variable) %>%
+  kable(caption = "Missing values, n (%) of randomized participants, by arm")
+```
+
+```{r fig-miss-site, fig.height=6}
+ggplot(site_tab, aes(reorder(site, pct_missing_12), pct_missing_12, fill = arm)) +
+  geom_col() + coord_flip() +
+  scale_fill_manual(values = pal) +
+  labs(x = "Center", y = "% missing 12-month night SBP", fill = NULL,
+       title = "Loss to follow-up by center") +
+  theme_bw()
+```
+
+# 7. Export tables
+
+```{r export}
+out_dir <- here("output", "tables")
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+walk2(list(table1_itt = t1_itt, table1_followup = t1_fu, site_summary = site_tab),
+      c("table1_itt", "table1_followup", "site_summary"),
+      ~ write_csv(.x, file.path(out_dir, paste0(.y, ".csv"))))
+cat("Tables saved to", out_dir, "\n")
+```
+
+```{r session}
+sessionInfo()
+```

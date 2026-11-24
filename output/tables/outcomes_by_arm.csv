@@ -1,0 +1,29 @@
+Variable,Arm,n,Mean (SD),Median [IQR],Range
+"Nighttime SBP, baseline (mmHg)",Control,818,133.4 (15.1),"131.0 [123.0, 143.0]",90 to 192
+"Nighttime SBP, baseline (mmHg)",Intervention,848,133.8 (15.6),"132.0 [123.0, 143.0]",99 to 205
+"Nighttime SBP, 12 months (mmHg)",Control,803,126.7 (14.9),"125.0 [117.0, 135.0]",92 to 199
+"Nighttime SBP, 12 months (mmHg)",Intervention,836,121.0 (13.6),"120.0 [112.0, 128.0]",85 to 190
+Nighttime SBP change (12m - baseline),Control,803,-6.6 (16.8),"-6.0 [-15.0, 3.0]",-64 to 58
+Nighttime SBP change (12m - baseline),Intervention,836,-12.8 (17.0),"-12.0 [-23.0, -2.0]",-78 to 50
+"Daytime SBP, baseline (mmHg)",Control,818,138.9 (11.1),"138.0 [132.0, 145.0]",108 to 181
+"Daytime SBP, baseline (mmHg)",Intervention,848,138.8 (11.1),"138.0 [131.0, 145.0]",105 to 180
+"Daytime SBP, 12 months (mmHg)",Control,803,129.7 (11.6),"129.0 [122.0, 137.0]",99 to 191
+"Daytime SBP, 12 months (mmHg)",Intervention,836,124.0 (10.5),"124.0 [117.0, 130.0]",93 to 162
+Daytime SBP change (12m - baseline),Control,803,-9.1 (13.3),"-8.0 [-17.0, 0.0]",-51 to 45
+Daytime SBP change (12m - baseline),Intervention,836,-14.9 (13.1),"-14.0 [-23.0, -6.0]",-66 to 33
+"Nighttime DBP, baseline (mmHg)",Control,818,84.7 (9.4),"84.0 [79.0, 91.0]",50 to 117
+"Nighttime DBP, baseline (mmHg)",Intervention,848,84.2 (10.0),"84.0 [77.0, 91.0]",54 to 119
+"Nighttime DBP, 12 months (mmHg)",Control,803,80.4 (9.5),"80.0 [74.0, 86.0]",54 to 117
+"Nighttime DBP, 12 months (mmHg)",Intervention,836,76.6 (9.1),"76.0 [70.0, 83.0]",48 to 111
+"Daytime DBP, baseline (mmHg)",Control,818,89.7 (8.0),"90.0 [84.2, 94.0]",64 to 123
+"Daytime DBP, baseline (mmHg)",Intervention,848,89.3 (8.5),"89.0 [84.0, 94.2]",62 to 121
+"Daytime DBP, 12 months (mmHg)",Control,803,83.7 (8.3),"84.0 [78.0, 89.0]",59 to 112
+"Daytime DBP, 12 months (mmHg)",Intervention,836,79.9 (8.0),"80.0 [75.0, 85.0]",57 to 109
+"Office SBP, baseline (mmHg)",Control,818,140.2 (17.1),"138.5 [129.5, 149.5]",98 to 212
+"Office SBP, baseline (mmHg)",Intervention,848,143.6 (16.9),"143.0 [132.0, 154.0]",96 to 224
+"Office SBP, 12 months (mmHg)",Control,813,138.7 (16.2),"138.0 [128.0, 148.5]",94 to 190
+"Office SBP, 12 months (mmHg)",Intervention,847,128.4 (14.0),"128.0 [119.0, 137.5]",91 to 186
+"Heart rate, baseline (bpm)",Control,818,73.9 (9.0),"73.0 [68.0, 79.0]",44 to 101
+"Heart rate, baseline (bpm)",Intervention,848,73.0 (8.8),"73.0 [67.0, 79.0]",49 to 101
+"Heart rate, 12 months (bpm)",Control,803,72.7 (9.1),"72.0 [67.0, 78.0]",46 to 108
+"Heart rate, 12 months (bpm)",Intervention,836,70.3 (8.1),"70.0 [65.0, 75.0]",40 to 99
