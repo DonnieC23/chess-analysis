@@ -1,0 +1,70 @@
+# STAT 509: revised primary analysis after proposal feedback.
+# Run from the project root: Rscript code/05_primary_day_night.R
+library(nlme)
+d <- read.csv("data/derived/analysis_dataset.csv")
+vars <- c("night_sbp_0", "day_sbp_0", "night_sbp_12", "day_sbp_12")
+stopifnot(!anyNA(d[c("subjid", "site", "arm", "pop_itt", "pop_night_cc", "pop_day_cc")]),
+          !anyDuplicated(d$subjid), setequal(d$arm, c("Control", "Intervention")),
+          all(tapply(d$arm, d$site, function(x) length(unique(x))) == 1),
+          all((d$pop_night_cc & d$pop_day_cc) == (d$pop_itt & complete.cases(d[vars]))))
+a <- subset(d, pop_night_cc & pop_day_cc)
+a$arm <- factor(a$arm, levels = c("Control", "Intervention"))
+a$site <- factor(a$site)
+a$gap0 <- a$night_sbp_0 - a$day_sbp_0
+a$gap12 <- a$night_sbp_12 - a$day_sbp_12
+fit_model <- function(formula, data = a) {
+  lme(formula, random = ~1 | site, data = data, method = "REML", na.action = na.fail)
+}
+effect <- function(fit) {
+  ci <- intervals(fit, which = "fixed")$fixed["armIntervention", ]
+  c(estimate = unname(ci["est."]), lower = unname(ci["lower"]),
+    upper = unname(ci["upper"]), p = summary(fit)$tTable["armIntervention", "p-value"])
+}
+primary <- fit_model(gap12 ~ arm + gap0)
+effects <- rbind("Night minus day" = effect(primary),
+                 "Nighttime" = effect(fit_model(night_sbp_12 ~ arm + night_sbp_0)),
+                 "Daytime" = effect(fit_model(day_sbp_12 ~ arm + day_sbp_0)))
+print(effects)
+print(with(subset(d, pop_itt), table(arm, paired = pop_night_cc & pop_day_cc)))
+print(table(unique(a[c("site","arm")])$arm))
+v <- as.numeric(VarCorr(primary)[, "Variance"])
+print(c(center_variance = v[1], residual_variance = v[2], ICC = v[1]/sum(v)))
+
+# Working-independence Gaussian GEE: center-aggregated scores and CR1 correction.
+gee <- lm(gap12 ~ arm + gap0, data = a)
+X <- model.matrix(gee)
+scores <- rowsum(X * residuals(gee), a$site)
+bread <- solve(crossprod(X))
+G <- nrow(scores)
+N <- nrow(X)
+V <- G/(G-1) * (N-1)/(N-ncol(X)) * bread %*% crossprod(scores) %*% bread
+b <- unname(coef(gee)["armIntervention"])
+se <- sqrt(V["armIntervention","armIntervention"])
+width <- qt(.975, G-1)*se
+print(c(GEE = b, lower = b-width, upper = b+width, p = 2*pt(-abs(b/se), G-1)))
+
+# Check center influence, linearity of baseline adjustment and residual spread.
+omit_site <- sapply(levels(a$site), function(id) {
+  fixef(fit_model(gap12 ~ arm + gap0, droplevels(a[a$site != id, ])))["armIntervention"]
+})
+print(range(omit_site))
+print(summary(fit_model(gap12 ~ arm + gap0 + I(gap0^2)))$tTable["I(gap0^2)", ])
+print(tapply(resid(primary, type = "normalized"), a$arm, sd))
+
+png("output/figures/day_night_effects.png", width=1800, height=820, res=160)
+par(mar=c(4.7,9,3.5,10), las=1)
+y <- c(3,2,1)
+plot.new()
+plot.window(xlim=range(c(effects[, "lower"]-0.6, effects[, "upper"]+0.6)), ylim=c(0.55,3.5))
+title(main="CHESS versus usual care at 12 months", line=1.5)
+mtext("Baseline-adjusted estimates with 95% confidence intervals", side=3, line=0)
+axis(1)
+axis(2, at=y, labels=rownames(effects), tick=FALSE)
+mtext("Adjusted difference (mmHg)", 1, line=2.7)
+abline(v=0, lty=2, col="gray50")
+cols <- c("#9C4826", "#27627B", "#27627B")
+segments(effects[, "lower"], y, effects[, "upper"], y, col=cols, lwd=3)
+points(effects[, "estimate"], y, col=cols, pch=19, cex=1.3)
+text(par("usr")[2], y, sprintf("%.2f [%.2f, %.2f]",effects[,1],effects[,2],effects[,3]),
+     pos=4, xpd=NA)
+dev.off()
