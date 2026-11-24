@@ -1,0 +1,29 @@
+"outcome","modifier","arm","subgroup","Freq","centers"
+"Nighttime SBP","Diabetes","Control","No",681,20
+"Nighttime SBP","Diabetes","Intervention","No",702,21
+"Nighttime SBP","Diabetes","Control","Yes",122,20
+"Nighttime SBP","Diabetes","Intervention","Yes",134,19
+"Nighttime SBP","Age group","Control","30-40",22,12
+"Nighttime SBP","Age group","Intervention","30-40",16,10
+"Nighttime SBP","Age group","Control","40-50",119,19
+"Nighttime SBP","Age group","Intervention","40-50",134,20
+"Nighttime SBP","Age group","Control","50-60",324,20
+"Nighttime SBP","Age group","Intervention","50-60",360,21
+"Nighttime SBP","Age group","Control","60-70",254,20
+"Nighttime SBP","Age group","Intervention","60-70",238,21
+"Nighttime SBP","Age group","Control","70-80",84,19
+"Nighttime SBP","Age group","Intervention","70-80",88,19
+"Daytime SBP","Diabetes","Control","No",681,20
+"Daytime SBP","Diabetes","Intervention","No",702,21
+"Daytime SBP","Diabetes","Control","Yes",122,20
+"Daytime SBP","Diabetes","Intervention","Yes",134,19
+"Daytime SBP","Age group","Control","30-40",22,12
+"Daytime SBP","Age group","Intervention","30-40",16,10
+"Daytime SBP","Age group","Control","40-50",119,19
+"Daytime SBP","Age group","Intervention","40-50",134,20
+"Daytime SBP","Age group","Control","50-60",324,20
+"Daytime SBP","Age group","Intervention","50-60",360,21
+"Daytime SBP","Age group","Control","60-70",254,20
+"Daytime SBP","Age group","Intervention","60-70",238,21
+"Daytime SBP","Age group","Control","70-80",84,19
+"Daytime SBP","Age group","Intervention","70-80",88,19
