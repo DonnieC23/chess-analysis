@@ -1,0 +1,10 @@
+step,description,rows_affected
+Names,clean_names() applied; renamed ABPM SBP variables to *_sbp_0 / *_sbp_12,NA
+Arm recode,"group 3 -> Control, 2 -> Intervention (per Dryad README)",1666
+Binary recode,"0/1 -> No/Yes for dm, dylipid, chd, stroke, smk, alc, acti",1666
+Age/sex/edu,Coding not in README; assumption documented in Section 6,1666
+Duplicates,Duplicate subjid / duplicated rows,0
+Plausibility,"Flagged (not deleted): SBP outside 70-250, BMI outside 12-60, DBP >= SBP",0
+Missing baseline night SBP,Retained; excluded from complete-case set only,0
+Missing 12-month night SBP,Retained in ITT; handled by model/imputation; excluded from complete-case set,27
+Missing 12-month day SBP,Retained in ITT; handled by model/imputation; excluded from complete-case set,27

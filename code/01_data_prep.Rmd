@@ -81,5 +81,3 @@ dat %>% group_by(site, arm) %>%
   summarise(pct_miss = mean(is.na(night_sbp_12)) * 100, .groups = "drop") %>%
   arrange(desc(pct_miss))
 ```
-
-

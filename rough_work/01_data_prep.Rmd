@@ -1,0 +1,271 @@
+---
+title: "CHESS Secondary Analysis: Data Preparation"
+author: "Yuchen Xu and Donovan Carmichael"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.width = 7, fig.height = 4.5)
+```
+
+```{r libraries}
+library(tidyverse)
+library(here)
+library(janitor)
+library(naniar)
+library(digest)
+
+dir.create(here("data", "derived"),   showWarnings = FALSE, recursive = TRUE)
+dir.create(here("output", "tables"),  showWarnings = FALSE, recursive = TRUE)
+dir.create(here("output", "figures"), showWarnings = FALSE, recursive = TRUE)
+```
+
+# 1. Read raw data and record traceability
+
+```{r read-raw}
+raw_path <- here("data", "raw", "CHESS_database_revise.csv")
+dat_raw  <- read_csv(raw_path, show_col_types = FALSE)
+
+trace <- tibble(
+  item  = c("file", "md5", "dryad_doi", "registry", "n_rows", "n_cols", "read_date"),
+  value = c(basename(raw_path),
+            digest(file = raw_path, algo = "md5"),
+            "10.5061/dryad.18931zdb7",
+            "NCT05605418",
+            nrow(dat_raw), ncol(dat_raw), as.character(Sys.Date()))
+)
+write_csv(trace, here("output", "tables", "traceability.csv"))
+knitr::kable(trace)
+```
+
+```{r clean-names}
+# Duplicate or auto-renamed column names (expect character(0))
+names(dat_raw)[duplicated(names(dat_raw)) | grepl("\\.\\.\\.", names(dat_raw))]
+
+dat <- dat_raw %>% clean_names()
+names(dat)
+```
+
+# 2. Data dictionary discrepancies (README vs. file)
+
+Known issues: the file has `age_group` (character; README says `age`), an undocumented `mar`, and the typo `avg_hearte_rate_*`; the README lists `RAND_SYSBP` twice.
+
+```{r dictionary}
+readme_vars <- c("subjid","group","siteid","age","gender","edugp","dm","dylipid",
+                 "chd","stroke","sysbp","diabp","rand_sysbp","rand_diabp","smk",
+                 "alc","acti","rand_bmi","measure1","measure2","measure3",
+                 "measure4","avg_sbp_1","avg_dbp_1","day_avg_sbp_1",
+                 "day_avg_dbp_1","night_avg_sbp_1","night_avg_dbp_1",
+                 "avg_heart_rate_1","fu_sysbp_fu4","fu_diabp_fu4","avg_sbp_2",
+                 "avg_dbp_2","day_avg_sbp_2","day_avg_dbp_2","night_avg_sbp_2",
+                 "night_avg_dbp_2","avg_heart_rate_2")
+
+cat("In README but not in file:\n"); print(setdiff(readme_vars, names(dat)))
+cat("\nIn file but not in README:\n"); print(setdiff(names(dat), readme_vars))
+```
+
+# 3. Structural integrity checks
+
+```{r integrity}
+stopifnot(nrow(dat) == n_distinct(dat$subjid))   # unique participants
+cat("Participants:", nrow(dat), " Sites:", n_distinct(dat$siteid), "\n")
+
+# each site must belong to exactly one arm (cluster randomization)
+site_in_multi_arm <- dat %>% distinct(siteid, group) %>% count(siteid) %>% filter(n > 1)
+stopifnot(nrow(site_in_multi_arm) == 0)
+
+dat %>% distinct(siteid, group) %>% count(group)   # centers per arm
+dat %>% count(group)                               # participants per arm
+dat %>% count(siteid, group) %>% group_by(group) %>%
+  summarise(min = min(n), median = median(n), max = max(n))
+```
+
+# 4. Recoding
+
+Inspect categorical variables before recoding.
+
+```{r inspect-cats}
+for (v in c("group", "age_group", "gender", "edugp", "mar", "dm"))
+  print(tabyl(dat, !!sym(v)))
+```
+
+```{r recode}
+dat <- dat %>%
+  mutate(
+    arm  = factor(group, levels = c(3, 2), labels = c("Control", "Intervention")),
+    site = factor(siteid),
+    dm   = factor(dm, levels = c(0, 1), labels = c("No", "Yes")),
+    across(c(dylipid, chd, stroke, smk, alc, acti),
+           ~ factor(.x, levels = c(0, 1), labels = c("No", "Yes"))),
+    # age_group is character in the file. After reviewing the table above, set
+    # the level order explicitly (and collapse sparse categories if needed,
+    # justifying the cutoffs).
+    age_group = factor(age_group),
+    gender    = factor(gender),
+    edugp     = factor(edugp)
+  )
+
+# Home BPM frequency: four 0/1 indicators; verify mutually exclusive
+dat <- dat %>% mutate(measure_n = measure1 + measure2 + measure3 + measure4)
+tabyl(dat, measure_n)   # expect all 1
+```
+
+# 5. Derived variables
+
+```{r derived}
+dat <- dat %>%
+  rename(
+    night_sbp_0 = night_avg_sbp_1, night_sbp_12 = night_avg_sbp_2,
+    day_sbp_0   = day_avg_sbp_1,   day_sbp_12   = day_avg_sbp_2
+  ) %>%
+  mutate(
+    night_chg = night_sbp_12 - night_sbp_0,   # descriptive only; models adjust for baseline
+    day_chg   = day_sbp_12   - day_sbp_0,
+
+    # missingness flags
+    miss_night12  = is.na(night_sbp_12),
+    miss_day12    = is.na(day_sbp_12),
+    miss_night0   = is.na(night_sbp_0),
+    miss_day0     = is.na(day_sbp_0),
+    miss_office12 = is.na(fu_sysbp_fu4),
+
+    # analysis population flags
+    itt_pop       = TRUE,   # all randomized, analyzed as randomized
+    primary_avail = !is.na(night_sbp_12) & !is.na(night_sbp_0),
+    day_avail     = !is.na(day_sbp_12)   & !is.na(day_sbp_0)
+  )
+```
+
+# 6. Missing data assessment
+
+```{r miss-overall}
+miss_tab <- miss_var_summary(dat)
+print(miss_tab, n = 20)
+write_csv(miss_tab, here("output", "tables", "missing_by_variable.csv"))
+
+# Baseline completeness of key covariates (should be ~0 missing)
+dat %>% summarise(across(c(night_sbp_0, day_sbp_0, rand_sysbp, rand_bmi,
+                           age_group, dm, gender, edugp), ~ sum(is.na(.x))))
+```
+
+```{r miss-arm-site}
+miss_arm <- dat %>% group_by(arm) %>%
+  summarise(n = n(),
+            n_night12 = sum(!is.na(night_sbp_12)),
+            n_missing = sum(is.na(night_sbp_12)),
+            pct_miss_night12 = mean(is.na(night_sbp_12)) * 100)
+miss_arm
+write_csv(miss_arm, here("output", "tables", "missing_night12_by_arm.csv"))
+
+miss_site <- dat %>% group_by(site, arm) %>%
+  summarise(n = n(), pct_miss = mean(is.na(night_sbp_12)) * 100, .groups = "drop") %>%
+  arrange(desc(pct_miss))
+head(miss_site, 10)
+write_csv(miss_site, here("output", "tables", "missing_night12_by_site.csv"))
+```
+
+Are the missing ABPM visits missing for every ABPM variable, and do those participants still have an office visit (useful as an imputation auxiliary)?
+
+```{r miss-pattern}
+dat %>% filter(miss_night12) %>%
+  summarise(across(c(avg_sbp_2, day_sbp_12, night_sbp_12, avg_dbp_2,
+                     day_avg_dbp_2, night_avg_dbp_2), ~ sum(is.na(.x))))
+
+dat %>% count(miss_night12, miss_office12)
+```
+
+```{r miss-upset, fig.width=8, fig.height=5}
+p_upset <- gg_miss_upset(
+  dat %>% select(night_sbp_12, day_sbp_12, fu_sysbp_fu4, fu_diabp_fu4,
+                 night_sbp_0, day_sbp_0),
+  nsets = 6)
+p_upset
+
+png(here("output", "figures", "missing_upset.png"), 900, 600)
+print(p_upset)
+invisible(dev.off())
+```
+
+Screen for whether missingness relates to observed data (the formal model goes in the sensitivity analysis).
+
+```{r miss-screen}
+dat %>% group_by(miss_night12) %>%
+  summarise(n = n(),
+            mean_night0 = mean(night_sbp_0, na.rm = TRUE),
+            mean_day0   = mean(day_sbp_0, na.rm = TRUE),
+            pct_dm      = mean(dm == "Yes") * 100)
+```
+
+# 7. Plausibility and range checks
+
+```{r ranges}
+bp_vars <- c("night_sbp_0", "night_sbp_12", "day_sbp_0", "day_sbp_12",
+             "avg_sbp_1", "avg_sbp_2", "rand_sysbp", "fu_sysbp_fu4")
+```
+
+Implausible values are flagged, not deleted. Document any decision.
+
+```{r flags}
+dat <- dat %>%
+  mutate(
+    flag_sbp_range = (!is.na(night_sbp_12) & (night_sbp_12 < 70 | night_sbp_12 > 220)) |
+                     (!is.na(night_sbp_0)  & (night_sbp_0  < 70 | night_sbp_0  > 220)) |
+                     (!is.na(day_sbp_12)   & (day_sbp_12   < 70 | day_sbp_12   > 220)) |
+                     (!is.na(day_sbp_0)    & (day_sbp_0    < 70 | day_sbp_0    > 220)),
+    flag_dbp_gt_sbp = (!is.na(night_sbp_12) & !is.na(night_avg_dbp_2) & night_avg_dbp_2 >= night_sbp_12) |
+                      (!is.na(night_sbp_0)  & !is.na(night_avg_dbp_1) & night_avg_dbp_1 >= night_sbp_0)
+  )
+
+cat("Out-of-range SBP flags:", sum(dat$flag_sbp_range), "\n")
+cat("DBP >= SBP flags:",       sum(dat$flag_dbp_gt_sbp), "\n")
+```
+
+Labeling sanity checks: night SBP is usually somewhat lower than day SBP, and 24h should fall between them.
+
+```{r sanity}
+dat %>% group_by(arm) %>%
+  summarise(mean_day_0 = mean(day_sbp_0, na.rm = TRUE),
+            mean_night_0 = mean(night_sbp_0, na.rm = TRUE))
+
+dat %>% summarise(across(c(avg_sbp_1, day_sbp_0, night_sbp_0), ~ mean(.x, na.rm = TRUE)))
+
+# Baseline to follow-up correlation (supports using baseline as a covariate)
+cor(dat$night_sbp_0, dat$night_sbp_12, use = "complete.obs")
+
+# Screening / baseline BP should reflect hypertension
+summary(dat$sysbp); summary(dat$rand_sysbp)
+```
+
+# 8. Protocol deviations
+
+The public dataset has no deviation, crossover, or adherence variables, so per-protocol and safety populations cannot be built. The primary population is ITT (all randomized, analyzed by assigned arm); the outcome model uses participants with observed baseline and 12-month data.
+
+# 9. Analysis dataset summary (CONSORT-style flow)
+
+```{r flow}
+flow <- dat %>% group_by(arm) %>%
+  summarise(centers = n_distinct(site),
+            randomized = n(),
+            night12_observed = sum(!is.na(night_sbp_12)),
+            night_baseline_and_12 = sum(primary_avail),
+            day_baseline_and_12 = sum(day_avail))
+knitr::kable(flow)
+write_csv(flow, here("output", "tables", "flow_counts.csv"))
+```
+
+# 10. Save derived dataset and session info for README
+```{r save}
+# Sorted by site so downstream GEE (geepack) gets cluster-ordered data
+dat <- dat %>% arrange(site, subjid)
+
+saveRDS(dat, here("data", "derived", "chess_analysis.rds"))
+
+writeLines(capture.output(sessionInfo()), here("output", "session_info_01.txt"))
+
+cat("Data prep complete. Rows:", nrow(dat), " Columns:", ncol(dat), "\n")
+```

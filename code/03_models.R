@@ -9,3 +9,4 @@ library(performance) # icc(), check_model(), r2(): ICC and assumption checks in 
 library(broom.mixed) # tidy() for lmer output, convenient for building results tables
 library(parameters)  # model_parameters() with KR/Satterthwaite CIs and p-values
 
+
