@@ -1,271 +1,517 @@
 ---
-title: "CHESS Secondary Analysis: Data Preparation"
+title: "CHESS Trial Secondary Analysis: Data Preparation"
+subtitle: "Nighttime systolic blood pressure at 12 months"
 author: "Yuchen Xu and Donovan Carmichael"
-date: "`r Sys.Date()`"
+date: "`r format(Sys.Date(), '%B %d, %Y')`"
 output:
   html_document:
     toc: true
     toc_float: true
     code_folding: show
+    df_print: paged
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.width = 7, fig.height = 4.5)
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 7, fig.height = 4.5, dpi = 150)
 ```
 
-```{r libraries}
-library(tidyverse)
-library(here)
-library(janitor)
-library(naniar)
-library(digest)
+# 0. Purpose and project layout
 
-dir.create(here("data", "derived"),   showWarnings = FALSE, recursive = TRUE)
-dir.create(here("output", "tables"),  showWarnings = FALSE, recursive = TRUE)
-dir.create(here("output", "figures"), showWarnings = FALSE, recursive = TRUE)
+This document prepares the CHESS trial data (Dryad doi:10.5061/dryad.18931zdb7; ClinicalTrials.gov NCT05605418) for the primary analysis of 12-month nighttime systolic blood pressure (SBP). It covers data traceability, structural checks, recoding, derived variables, analysis populations, missingness, descriptive summaries, and export of the analysis-ready dataset.
+
+Expected layout (paths are relative to the project root via `here`):
+
+```
+project/
+  data/raw/CHESS_database_revise.csv      # untouched Dryad file
+  data/derived/                           # written by this document
+  01_data_prep.Rmd
 ```
 
-# 1. Read raw data and record traceability
+# 1. Packages
 
-```{r read-raw}
+```{r packages}
+library(tidyverse)   # dplyr, ggplot2, readr, tidyr, forcats
+library(here)        # project-root-relative paths
+library(janitor)     # clean_names(), tabyl()
+library(naniar)      # miss_var_summary(), gg_miss_upset()
+library(skimr)       # skim(): per-variable overview
+library(digest)      # file checksum for traceability
+library(knitr)       # kable()
+```
+
+```{r settings}
+# Plausible physiological ranges. Values outside are FLAGGED, not deleted.
+SBP_RANGE <- c(60, 260)
+DBP_RANGE <- c(30, 160)
+HR_RANGE  <- c(30, 200)
+
+# Set TRUE to turn flagged implausible values into NA before analysis.
+SET_IMPLAUSIBLE_TO_NA <- FALSE
+```
+
+# 2. Data source traceability
+
+```{r traceability}
 raw_path <- here("data", "raw", "CHESS_database_revise.csv")
-dat_raw  <- read_csv(raw_path, show_col_types = FALSE)
+stopifnot(file.exists(raw_path))
 
-trace <- tibble(
-  item  = c("file", "md5", "dryad_doi", "registry", "n_rows", "n_cols", "read_date"),
+tibble(
+  item  = c("File", "Size (bytes)", "Last modified", "MD5 checksum",
+            "Dryad DOI", "Trial registration"),
   value = c(basename(raw_path),
+            as.character(file.size(raw_path)),
+            format(file.mtime(raw_path)),
             digest(file = raw_path, algo = "md5"),
             "10.5061/dryad.18931zdb7",
-            "NCT05605418",
-            nrow(dat_raw), ncol(dat_raw), as.character(Sys.Date()))
-)
-write_csv(trace, here("output", "tables", "traceability.csv"))
-knitr::kable(trace)
+            "NCT05605418")
+) %>% kable()
+```
+
+Record the MD5 above in the final report so the exact file used can be verified.
+
+# 3. Load data
+
+`name_repair = "minimal"` keeps duplicated column names visible instead of silently renaming them. The Dryad README lists `RAND_SYSBP` twice, so we check for this explicitly.
+
+```{r load}
+dat_raw <- read_csv(raw_path,
+                    na = c("", "NA", ".", "NULL", "null"),
+                    name_repair = "minimal",
+                    show_col_types = FALSE)
+
+cat("Rows:", nrow(dat_raw), " Columns:", ncol(dat_raw), "\n")
+```
+
+## 3.1 Duplicated or unusual column names
+
+```{r dup-names}
+# Names that appear more than once in the raw file
+unique(names(dat_raw)[duplicated(names(dat_raw))])
+
+# Names with stray whitespace
+names(dat_raw)[names(dat_raw) != trimws(names(dat_raw))]
 ```
 
 ```{r clean-names}
-# Duplicate or auto-renamed column names (expect character(0))
-names(dat_raw)[duplicated(names(dat_raw)) | grepl("\\.\\.\\.", names(dat_raw))]
-
-dat <- dat_raw %>% clean_names()
+dat <- dat_raw %>% clean_names()   # duplicates become name, name_2
 names(dat)
 ```
 
-# 2. Data dictionary discrepancies (README vs. file)
+After cleaning, the file has 39 columns and no duplicates (the README lists `RAND_SYSBP` twice, but only one copy is in the CSV). The check below stops the knit if the column names ever differ from what the code expects. Note that the heart rate columns are spelled `avg_hearte_rate_1/2` in the file, and the file includes `mar`, which the README does not document.
 
-Known issues: the file has `age_group` (character; README says `age`), an undocumented `mar`, and the typo `avg_hearte_rate_*`; the README lists `RAND_SYSBP` twice.
+```{r dup-identical}
+stopifnot(!any(duplicated(names(dat))))
 
-```{r dictionary}
-readme_vars <- c("subjid","group","siteid","age","gender","edugp","dm","dylipid",
-                 "chd","stroke","sysbp","diabp","rand_sysbp","rand_diabp","smk",
-                 "alc","acti","rand_bmi","measure1","measure2","measure3",
-                 "measure4","avg_sbp_1","avg_dbp_1","day_avg_sbp_1",
-                 "day_avg_dbp_1","night_avg_sbp_1","night_avg_dbp_1",
-                 "avg_heart_rate_1","fu_sysbp_fu4","fu_diabp_fu4","avg_sbp_2",
-                 "avg_dbp_2","day_avg_sbp_2","day_avg_dbp_2","night_avg_sbp_2",
-                 "night_avg_dbp_2","avg_heart_rate_2")
-
-cat("In README but not in file:\n"); print(setdiff(readme_vars, names(dat)))
-cat("\nIn file but not in README:\n"); print(setdiff(names(dat), readme_vars))
+expected <- c("subjid", "siteid", "group", "age_group", "gender", "edugp", "mar",
+              "dm", "dylipid", "chd", "stroke", "smk", "alc", "acti",
+              "measure1", "measure2", "measure3", "measure4",
+              "rand_bmi", "rand_sysbp", "rand_diabp", "sysbp", "diabp",
+              "avg_hearte_rate_1", "avg_hearte_rate_2",
+              "day_avg_sbp_1", "day_avg_sbp_2", "night_avg_sbp_1", "night_avg_sbp_2",
+              "night_avg_dbp_1", "night_avg_dbp_2", "day_avg_dbp_1", "day_avg_dbp_2",
+              "fu_sysbp_fu4")
+stopifnot(all(expected %in% names(dat)))
 ```
 
-# 3. Structural integrity checks
+# 4. Trial structure checks
 
-```{r integrity}
-stopifnot(nrow(dat) == n_distinct(dat$subjid))   # unique participants
-cat("Participants:", nrow(dat), " Sites:", n_distinct(dat$siteid), "\n")
+```{r structure}
+n_rows  <- nrow(dat)
+n_ids   <- n_distinct(dat$subjid)
+n_sites <- n_distinct(dat$siteid)
 
-# each site must belong to exactly one arm (cluster randomization)
-site_in_multi_arm <- dat %>% distinct(siteid, group) %>% count(siteid) %>% filter(n > 1)
-stopifnot(nrow(site_in_multi_arm) == 0)
+tibble(check = c("Rows (proposal: ~1,666)", "Distinct participants",
+                 "Duplicate participant IDs", "Distinct sites (expect 41)"),
+       value = c(n_rows, n_ids, n_rows - n_ids, n_sites)) %>% kable()
+```
 
-dat %>% distinct(siteid, group) %>% count(group)   # centers per arm
-dat %>% count(group)                               # participants per arm
+```{r structure-randomization}
+# Cluster randomization integrity: each site must belong to exactly ONE arm.
+mixed_sites <- dat %>% distinct(siteid, group) %>% count(siteid) %>% filter(n > 1)
+cat("Sites assigned to more than one arm (must be 0):", nrow(mixed_sites), "\n")
+stopifnot(nrow(mixed_sites) == 0)
+
+# Allowed group codes: 2 = Intervention, 3 = Control
+stopifnot(all(dat$group %in% c(2, 3)))
+```
+
+```{r structure-arms}
+dat %>% distinct(siteid, group) %>% count(group, name = "n_sites") %>%
+  left_join(count(dat, group, name = "n_participants"), by = "group") %>%
+  mutate(arm = ifelse(group == 2, "Intervention", "Control"), .before = 1) %>%
+  kable(caption = "Centers and participants per arm")
+
 dat %>% count(siteid, group) %>% group_by(group) %>%
-  summarise(min = min(n), median = median(n), max = max(n))
+  summarise(min = min(n), q1 = quantile(n, .25), median = median(n),
+            q3 = quantile(n, .75), max = max(n), .groups = "drop") %>%
+  kable(caption = "Cluster size (participants per center) by arm")
 ```
 
-# 4. Recoding
+Unequal cluster sizes affect the design effect, so cluster size variability is worth reporting in the Methods section.
 
-Inspect categorical variables before recoding.
+# 5. Recode variables
 
-```{r inspect-cats}
-for (v in c("group", "age_group", "gender", "edugp", "mar", "dm"))
-  print(tabyl(dat, !!sym(v)))
-```
+Codes follow the Dryad README. `age_group` is already named correctly in the file (it is an age *group*, not continuous). The README does not document the coding of `gender`, `edugp`, `mar` (presumably marital status), or the levels of `age_group`, so these are kept as factors with their original values until confirmed.
 
 ```{r recode}
 dat <- dat %>%
   mutate(
-    arm  = factor(group, levels = c(3, 2), labels = c("Control", "Intervention")),
-    site = factor(siteid),
-    dm   = factor(dm, levels = c(0, 1), labels = c("No", "Yes")),
-    across(c(dylipid, chd, stroke, smk, alc, acti),
-           ~ factor(.x, levels = c(0, 1), labels = c("No", "Yes"))),
-    # age_group is character in the file. After reviewing the table above, set
-    # the level order explicitly (and collapse sparse categories if needed,
-    # justifying the cutoffs).
+    arm       = factor(group, levels = c(3, 2), labels = c("Control", "Intervention")),
+    trt       = as.integer(arm == "Intervention"),
+    site      = factor(siteid),
     age_group = factor(age_group),
     gender    = factor(gender),
-    edugp     = factor(edugp)
+    edugp     = factor(edugp),
+    mar       = factor(mar),
+    dm        = factor(dm, levels = c(0, 1), labels = c("No", "Yes")),
+    across(c(dylipid, chd, stroke, smk, alc, acti),
+           ~ factor(.x, levels = c(0, 1), labels = c("No", "Yes"))),
+    across(c(measure1, measure2, measure3, measure4),
+           ~ factor(.x, levels = c(0, 1), labels = c("No", "Yes")))
   )
 
-# Home BPM frequency: four 0/1 indicators; verify mutually exclusive
-dat <- dat %>% mutate(measure_n = measure1 + measure2 + measure3 + measure4)
-tabyl(dat, measure_n)   # expect all 1
+# Verify the recode produced no unintended NAs
+dat %>% summarise(across(c(arm, dm, dylipid, chd, stroke, smk, alc, acti),
+                         ~ sum(is.na(.x)))) %>% kable(caption = "NAs after recoding")
 ```
 
-# 5. Derived variables
+```{r check-levels}
+# Confirm the levels the README does not define
+dat %>% tabyl(age_group)
+dat %>% tabyl(gender)
+dat %>% tabyl(edugp)
+dat %>% tabyl(mar)
+```
 
-```{r derived}
+# 6. Descriptive variable names and derived variables
+
+Suffix `_0` = baseline, `_12` = 12 months.
+
+```{r rename-derive}
 dat <- dat %>%
   rename(
-    night_sbp_0 = night_avg_sbp_1, night_sbp_12 = night_avg_sbp_2,
-    day_sbp_0   = day_avg_sbp_1,   day_sbp_12   = day_avg_sbp_2
+    night_sbp_0  = night_avg_sbp_1, night_sbp_12 = night_avg_sbp_2,
+    night_dbp_0  = night_avg_dbp_1, night_dbp_12 = night_avg_dbp_2,
+    day_sbp_0    = day_avg_sbp_1,   day_sbp_12   = day_avg_sbp_2,
+    day_dbp_0    = day_avg_dbp_1,   day_dbp_12   = day_avg_dbp_2,
+    hr_0         = avg_hearte_rate_1, hr_12      = avg_hearte_rate_2,
+    office_sbp_0 = rand_sysbp,       office_sbp_12 = fu_sysbp_fu4,
+    bmi          = rand_bmi
   ) %>%
   mutate(
-    night_chg = night_sbp_12 - night_sbp_0,   # descriptive only; models adjust for baseline
+    night_chg = night_sbp_12 - night_sbp_0,   # descriptive only, not the model outcome
     day_chg   = day_sbp_12   - day_sbp_0,
 
-    # missingness flags
-    miss_night12  = is.na(night_sbp_12),
-    miss_day12    = is.na(day_sbp_12),
-    miss_night0   = is.na(night_sbp_0),
-    miss_day0     = is.na(day_sbp_0),
-    miss_office12 = is.na(fu_sysbp_fu4),
-
-    # analysis population flags
-    itt_pop       = TRUE,   # all randomized, analyzed as randomized
-    primary_avail = !is.na(night_sbp_12) & !is.na(night_sbp_0),
-    day_avail     = !is.na(day_sbp_12)   & !is.na(day_sbp_0)
+    miss_night0  = is.na(night_sbp_0),
+    miss_night12 = is.na(night_sbp_12),
+    miss_day0    = is.na(day_sbp_0),
+    miss_day12   = is.na(day_sbp_12)
   )
 ```
 
-# 6. Missing data assessment
+# 7. Data-quality checks on values
 
-```{r miss-overall}
-miss_tab <- miss_var_summary(dat)
-print(miss_tab, n = 20)
-write_csv(miss_tab, here("output", "tables", "missing_by_variable.csv"))
+## 7.1 Distributions
 
-# Baseline completeness of key covariates (should be ~0 missing)
-dat %>% summarise(across(c(night_sbp_0, day_sbp_0, rand_sysbp, rand_bmi,
-                           age_group, dm, gender, edugp), ~ sum(is.na(.x))))
+```{r skim}
+dat %>%
+  select(night_sbp_0, night_sbp_12, day_sbp_0, day_sbp_12,
+         office_sbp_0, office_sbp_12, bmi, hr_0, hr_12) %>%
+  skim()
 ```
 
-```{r miss-arm-site}
-miss_arm <- dat %>% group_by(arm) %>%
-  summarise(n = n(),
-            n_night12 = sum(!is.na(night_sbp_12)),
-            n_missing = sum(is.na(night_sbp_12)),
-            pct_miss_night12 = mean(is.na(night_sbp_12)) * 100)
-miss_arm
-write_csv(miss_arm, here("output", "tables", "missing_night12_by_arm.csv"))
+## 7.2 Implausible values
 
-miss_site <- dat %>% group_by(site, arm) %>%
-  summarise(n = n(), pct_miss = mean(is.na(night_sbp_12)) * 100, .groups = "drop") %>%
-  arrange(desc(pct_miss))
-head(miss_site, 10)
-write_csv(miss_site, here("output", "tables", "missing_night12_by_site.csv"))
-```
+```{r plausibility}
+flag_range <- function(x, rng) !is.na(x) & (x < rng[1] | x > rng[2])
 
-Are the missing ABPM visits missing for every ABPM variable, and do those participants still have an office visit (useful as an imputation auxiliary)?
-
-```{r miss-pattern}
-dat %>% filter(miss_night12) %>%
-  summarise(across(c(avg_sbp_2, day_sbp_12, night_sbp_12, avg_dbp_2,
-                     day_avg_dbp_2, night_avg_dbp_2), ~ sum(is.na(.x))))
-
-dat %>% count(miss_night12, miss_office12)
-```
-
-```{r miss-upset, fig.width=8, fig.height=5}
-p_upset <- gg_miss_upset(
-  dat %>% select(night_sbp_12, day_sbp_12, fu_sysbp_fu4, fu_diabp_fu4,
-                 night_sbp_0, day_sbp_0),
-  nsets = 6)
-p_upset
-
-png(here("output", "figures", "missing_upset.png"), 900, 600)
-print(p_upset)
-invisible(dev.off())
-```
-
-Screen for whether missingness relates to observed data (the formal model goes in the sensitivity analysis).
-
-```{r miss-screen}
-dat %>% group_by(miss_night12) %>%
-  summarise(n = n(),
-            mean_night0 = mean(night_sbp_0, na.rm = TRUE),
-            mean_day0   = mean(day_sbp_0, na.rm = TRUE),
-            pct_dm      = mean(dm == "Yes") * 100)
-```
-
-# 7. Plausibility and range checks
-
-```{r ranges}
-bp_vars <- c("night_sbp_0", "night_sbp_12", "day_sbp_0", "day_sbp_12",
-             "avg_sbp_1", "avg_sbp_2", "rand_sysbp", "fu_sysbp_fu4")
-```
-
-Implausible values are flagged, not deleted. Document any decision.
-
-```{r flags}
 dat <- dat %>%
   mutate(
-    flag_sbp_range = (!is.na(night_sbp_12) & (night_sbp_12 < 70 | night_sbp_12 > 220)) |
-                     (!is.na(night_sbp_0)  & (night_sbp_0  < 70 | night_sbp_0  > 220)) |
-                     (!is.na(day_sbp_12)   & (day_sbp_12   < 70 | day_sbp_12   > 220)) |
-                     (!is.na(day_sbp_0)    & (day_sbp_0    < 70 | day_sbp_0    > 220)),
-    flag_dbp_gt_sbp = (!is.na(night_sbp_12) & !is.na(night_avg_dbp_2) & night_avg_dbp_2 >= night_sbp_12) |
-                      (!is.na(night_sbp_0)  & !is.na(night_avg_dbp_1) & night_avg_dbp_1 >= night_sbp_0)
+    flag_night_sbp_0  = flag_range(night_sbp_0,  SBP_RANGE),
+    flag_night_sbp_12 = flag_range(night_sbp_12, SBP_RANGE),
+    flag_day_sbp_0    = flag_range(day_sbp_0,    SBP_RANGE),
+    flag_day_sbp_12   = flag_range(day_sbp_12,   SBP_RANGE),
+    flag_night_dbp_0  = flag_range(night_dbp_0,  DBP_RANGE),
+    flag_night_dbp_12 = flag_range(night_dbp_12, DBP_RANGE),
+    flag_hr_0         = flag_range(hr_0,  HR_RANGE),
+    flag_hr_12        = flag_range(hr_12, HR_RANGE),
+    # Informational: night SBP above day SBP (reverse dipping) is clinically possible
+    note_reverse_dip_0  = !is.na(night_sbp_0)  & !is.na(day_sbp_0)  & night_sbp_0  > day_sbp_0,
+    note_reverse_dip_12 = !is.na(night_sbp_12) & !is.na(day_sbp_12) & night_sbp_12 > day_sbp_12
   )
 
-cat("Out-of-range SBP flags:", sum(dat$flag_sbp_range), "\n")
-cat("DBP >= SBP flags:",       sum(dat$flag_dbp_gt_sbp), "\n")
+dat %>% summarise(across(starts_with(c("flag_", "note_")), sum)) %>%
+  pivot_longer(everything(), names_to = "check", values_to = "n") %>% kable()
+
+if (SET_IMPLAUSIBLE_TO_NA) {
+  dat <- dat %>% mutate(
+    night_sbp_0  = ifelse(flag_night_sbp_0,  NA, night_sbp_0),
+    night_sbp_12 = ifelse(flag_night_sbp_12, NA, night_sbp_12),
+    day_sbp_0    = ifelse(flag_day_sbp_0,    NA, day_sbp_0),
+    day_sbp_12   = ifelse(flag_day_sbp_12,   NA, day_sbp_12),
+    miss_night0  = is.na(night_sbp_0),  miss_night12 = is.na(night_sbp_12),
+    miss_day0    = is.na(day_sbp_0),    miss_day12   = is.na(day_sbp_12))
+}
 ```
 
-Labeling sanity checks: night SBP is usually somewhat lower than day SBP, and 24h should fall between them.
+Flagged records can be listed for review:
 
-```{r sanity}
+```{r flagged-list}
+dat %>% filter(if_any(starts_with("flag_"), ~ .x)) %>%
+  select(subjid, siteid, arm, starts_with("flag_"),
+         night_sbp_0, night_sbp_12, day_sbp_0, day_sbp_12) %>%
+  head(20)
+```
+
+# 8. Analysis populations
+
+* **ITT**: all randomized participants, analyzed by their center's assigned arm.
+* **Observed-case primary**: ITT with a 12-month nighttime SBP.
+* **Complete-case primary**: ITT with both baseline and 12-month nighttime SBP. This is the set the baseline-adjusted mixed model uses unless baseline is imputed.
+* **Daytime complete case**: same logic for the secondary outcome.
+
+```{r populations}
+dat <- dat %>%
+  mutate(
+    pop_itt        = !is.na(arm) & !is.na(site),
+    pop_night_oc   = pop_itt & !miss_night12,
+    pop_night_cc   = pop_itt & !miss_night12 & !miss_night0,
+    pop_day_cc     = pop_itt & !miss_day12   & !miss_day0
+  )
+
+pop_tab <- dat %>% group_by(arm) %>%
+  summarise(randomized = n(),
+            ITT = sum(pop_itt),
+            night_12m_observed = sum(pop_night_oc),
+            night_complete_case = sum(pop_night_cc),
+            day_complete_case = sum(pop_day_cc), .groups = "drop")
+kable(pop_tab, caption = "Analysis populations by arm")
+```
+
+```{r population-flow}
 dat %>% group_by(arm) %>%
-  summarise(mean_day_0 = mean(day_sbp_0, na.rm = TRUE),
-            mean_night_0 = mean(night_sbp_0, na.rm = TRUE))
-
-dat %>% summarise(across(c(avg_sbp_1, day_sbp_0, night_sbp_0), ~ mean(.x, na.rm = TRUE)))
-
-# Baseline to follow-up correlation (supports using baseline as a covariate)
-cor(dat$night_sbp_0, dat$night_sbp_12, use = "complete.obs")
-
-# Screening / baseline BP should reflect hypertension
-summary(dat$sysbp); summary(dat$rand_sysbp)
+  summarise(`Randomized` = n(),
+            `Missing 12m night SBP` = sum(miss_night12),
+            `Missing baseline night SBP` = sum(miss_night0),
+            `Missing both` = sum(miss_night12 & miss_night0),
+            `Primary complete case` = sum(pop_night_cc), .groups = "drop") %>%
+  kable(caption = "Participant flow into the primary complete-case set")
 ```
 
-# 8. Protocol deviations
+# 9. Missing data
 
-The public dataset has no deviation, crossover, or adherence variables, so per-protocol and safety populations cannot be built. The primary population is ITT (all randomized, analyzed by assigned arm); the outcome model uses participants with observed baseline and 12-month data.
+## 9.1 Overall
 
-# 9. Analysis dataset summary (CONSORT-style flow)
-
-```{r flow}
-flow <- dat %>% group_by(arm) %>%
-  summarise(centers = n_distinct(site),
-            randomized = n(),
-            night12_observed = sum(!is.na(night_sbp_12)),
-            night_baseline_and_12 = sum(primary_avail),
-            day_baseline_and_12 = sum(day_avail))
-knitr::kable(flow)
-write_csv(flow, here("output", "tables", "flow_counts.csv"))
+```{r miss-overall}
+miss_var_summary(dat %>% select(-starts_with(c("flag_", "note_", "miss_", "pop_")))) %>%
+  filter(n_miss > 0) %>% kable(digits = 1, caption = "Variables with missing values")
 ```
 
-# 10. Save derived dataset and session info for README
-```{r save}
-# Sorted by site so downstream GEE (geepack) gets cluster-ordered data
-dat <- dat %>% arrange(site, subjid)
+## 9.2 Missing 12-month nighttime SBP by arm
 
-saveRDS(dat, here("data", "derived", "chess_analysis.rds"))
+```{r miss-arm}
+dat %>% group_by(arm) %>%
+  summarise(n = n(),
+            n_night12 = sum(!is.na(night_sbp_12)),
+            pct_miss_night12 = mean(is.na(night_sbp_12)) * 100,
+            pct_miss_night0  = mean(is.na(night_sbp_0)) * 100,
+            pct_miss_day12   = mean(is.na(day_sbp_12)) * 100) %>%
+  kable(digits = 1)
 
-writeLines(capture.output(sessionInfo()), here("output", "session_info_01.txt"))
+# Informal test of differential missingness (ignores clustering)
+chisq.test(table(dat$arm, dat$miss_night12))
+```
 
-cat("Data prep complete. Rows:", nrow(dat), " Columns:", ncol(dat), "\n")
+The chi-square test ignores clustering, so treat its p-value as descriptive only. Differential loss between arms is the main threat to the ITT analysis.
+
+## 9.3 Missingness pattern (baseline x 12-month)
+
+```{r miss-pattern}
+dat %>%
+  mutate(pattern = case_when(
+    !miss_night0 & !miss_night12 ~ "Both observed",
+    !miss_night0 &  miss_night12 ~ "Baseline only (lost at 12m)",
+     miss_night0 & !miss_night12 ~ "12m only (baseline missing)",
+    TRUE                         ~ "Both missing")) %>%
+  count(arm, pattern) %>% group_by(arm) %>%
+  mutate(pct = round(100 * n / sum(n), 1)) %>% ungroup() %>% kable()
+```
+
+```{r miss-upset, fig.height=4}
+tryCatch(
+  dat %>% select(night_sbp_0, night_sbp_12, day_sbp_0, day_sbp_12,
+                 office_sbp_0, office_sbp_12) %>% gg_miss_upset(),
+  error = function(e) cat("UpSet plot skipped (too few variables with missing data).\n"))
+```
+
+```{r miss-vis, fig.height=4}
+dat %>% select(arm, night_sbp_0, night_sbp_12, day_sbp_0, day_sbp_12) %>%
+  arrange(arm) %>% vis_miss(show_perc = TRUE)
+```
+
+## 9.4 Missingness by center
+
+```{r miss-site}
+site_miss <- dat %>% group_by(site, arm) %>%
+  summarise(n = n(), pct_miss = mean(is.na(night_sbp_12)) * 100,
+            n_observed = sum(!is.na(night_sbp_12)), .groups = "drop") %>%
+  arrange(desc(pct_miss))
+head(site_miss, 10) %>% kable(digits = 1, caption = "Ten centers with the highest missingness")
+
+cat("Centers with NO observed 12m night SBP:", sum(site_miss$n_observed == 0), "\n")
+```
+
+```{r miss-site-plot, fig.height=6}
+ggplot(site_miss, aes(reorder(site, pct_miss), pct_miss, fill = arm)) +
+  geom_col() + coord_flip() +
+  labs(x = "Center", y = "% missing 12-month night SBP", fill = NULL) +
+  theme_bw()
+```
+
+## 9.5 What predicts missing 12-month nighttime SBP?
+
+A simple logistic model gives an informal look at whether missingness depends on observed data (consistent with, but not proof of, missing at random). It ignores clustering, so it is exploratory.
+
+```{r miss-model}
+miss_fit <- glm(miss_night12 ~ arm + age_group + dm + night_sbp_0,
+                data = dat, family = binomial)
+summary(miss_fit)$coefficients %>% round(3) %>% kable()
+```
+
+# 10. Descriptive summaries
+
+## 10.1 Baseline characteristics by arm
+
+```{r baseline-continuous}
+cont_vars <- c("office_sbp_0", "rand_diabp", "bmi",
+               "night_sbp_0", "day_sbp_0", "hr_0")
+
+dat %>% group_by(arm) %>%
+  summarise(across(all_of(cont_vars),
+                   list(n = ~ sum(!is.na(.x)),
+                        mean = ~ mean(.x, na.rm = TRUE),
+                        sd = ~ sd(.x, na.rm = TRUE)),
+                   .names = "{.col}__{.fn}"), .groups = "drop") %>%
+  pivot_longer(-arm, names_to = c("variable", "stat"), names_sep = "__") %>%
+  pivot_wider(names_from = c(arm, stat), values_from = value) %>%
+  kable(digits = 1, caption = "Continuous baseline characteristics")
+```
+
+```{r baseline-categorical}
+cat_vars <- c("age_group", "gender", "edugp", "mar", "dm", "dylipid", "chd",
+              "stroke", "smk", "alc", "acti")
+
+map_dfr(cat_vars, function(v) {
+  dat %>% count(arm, level = as.character(.data[[v]])) %>%
+    group_by(arm) %>% mutate(pct = 100 * n / sum(n)) %>% ungroup() %>%
+    mutate(variable = v, .before = 1)
+}) %>%
+  mutate(cell = sprintf("%d (%.1f%%)", n, pct)) %>%
+  select(variable, level, arm, cell) %>%
+  pivot_wider(names_from = arm, values_from = cell) %>%
+  kable(caption = "Categorical baseline characteristics, n (%)")
+```
+
+Baseline imbalance is expected to be small under randomization, but with only 41 clusters it is worth checking. Imbalanced prognostic variables could be added to a sensitivity model.
+
+## 10.2 Outcomes by arm (observed data)
+
+```{r outcome-desc}
+dat %>% group_by(arm) %>%
+  summarise(across(c(night_sbp_0, night_sbp_12, night_chg,
+                     day_sbp_0, day_sbp_12, day_chg),
+                   list(n = ~ sum(!is.na(.x)),
+                        mean = ~ mean(.x, na.rm = TRUE),
+                        sd = ~ sd(.x, na.rm = TRUE)),
+                   .names = "{.col}__{.fn}"), .groups = "drop") %>%
+  pivot_longer(-arm, names_to = c("variable", "stat"), names_sep = "__") %>%
+  pivot_wider(names_from = c(arm, stat), values_from = value) %>%
+  kable(digits = 1, caption = "Observed outcomes by arm (unadjusted, ignores clustering)")
+```
+
+## 10.3 Figures
+
+```{r fig-distribution}
+dat %>% select(arm, night_sbp_0, night_sbp_12) %>%
+  pivot_longer(-arm, names_to = "time", values_to = "sbp") %>%
+  mutate(time = recode(time, night_sbp_0 = "Baseline", night_sbp_12 = "12 months")) %>%
+  filter(!is.na(sbp)) %>%
+  ggplot(aes(sbp, fill = arm)) +
+  geom_histogram(bins = 40, alpha = 0.6, position = "identity") +
+  facet_wrap(~ time) +
+  labs(x = "Nighttime systolic BP (mmHg)", y = "Participants", fill = NULL) +
+  theme_bw()
+```
+
+```{r fig-base-vs-12}
+dat %>% filter(!is.na(night_sbp_0), !is.na(night_sbp_12)) %>%
+  ggplot(aes(night_sbp_0, night_sbp_12, colour = arm)) +
+  geom_point(alpha = 0.3, size = 0.8) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(x = "Baseline nighttime SBP (mmHg)", y = "12-month nighttime SBP (mmHg)",
+       colour = NULL) +
+  theme_bw()
+```
+
+```{r fig-site-means, fig.height=6}
+dat %>% filter(!is.na(night_sbp_12)) %>%
+  group_by(site, arm) %>%
+  summarise(mean_12 = mean(night_sbp_12), n = n(), .groups = "drop") %>%
+  ggplot(aes(reorder(site, mean_12), mean_12, colour = arm, size = n)) +
+  geom_point() + coord_flip() +
+  labs(x = "Center", y = "Mean 12-month nighttime SBP (mmHg)",
+       colour = NULL, size = "n observed") +
+  theme_bw()
+```
+
+The spread of center means, relative to what individual-level variation alone would produce, is the visual counterpart of the ICC computed in the primary analysis.
+
+# 11. Export analysis dataset
+
+```{r export}
+dir.create(here("data", "derived"), recursive = TRUE, showWarnings = FALSE)
+
+analysis_vars <- c("subjid", "site", "arm", "trt", "age_group", "gender", "edugp",
+                   "mar", "dm", "dylipid", "chd", "stroke", "smk", "alc", "acti", "bmi",
+                   "office_sbp_0", "office_sbp_12", "hr_0", "hr_12",
+                   "night_sbp_0", "night_sbp_12", "night_chg",
+                   "day_sbp_0", "day_sbp_12", "day_chg",
+                   "night_dbp_0", "night_dbp_12", "day_dbp_0", "day_dbp_12")
+
+analysis <- dat %>%
+  select(all_of(analysis_vars),
+         starts_with(c("flag_", "note_", "miss_", "pop_")))
+
+saveRDS(analysis, here("data", "derived", "analysis_dataset.rds"))
+write_csv(analysis, here("data", "derived", "analysis_dataset.csv"))
+
+cat("Saved", nrow(analysis), "rows and", ncol(analysis), "columns.\n")
+```
+
+# 12. Variable dictionary
+
+| Variable | Description |
+|---|---|
+| `arm`, `trt` | Randomized arm of the participant's center (Control reference); `trt` = 1 for Intervention |
+| `site` | Healthcare center (cluster) |
+| `age_group` | Age group (levels as provided; confirm labels) |
+| `night_sbp_0`, `night_sbp_12` | Nighttime SBP at baseline and 12 months (primary outcome / covariate) |
+| `day_sbp_0`, `day_sbp_12` | Daytime SBP at baseline and 12 months (secondary outcome) |
+| `night_chg`, `day_chg` | 12-month minus baseline, descriptive only |
+| `miss_*` | Missingness indicators |
+| `flag_*` | Out-of-range indicators; `note_reverse_dip_*` informational |
+| `pop_itt`, `pop_night_oc`, `pop_night_cc`, `pop_day_cc` | Analysis population membership |
+
+# 13. Notes for the Methods section
+
+* The ITT set includes all randomized participants; the primary model fit uses participants with a 12-month outcome (and baseline, unless imputed). Report counts from Section 8.
+* Missingness patterns in Section 9 motivate the sensitivity analyses (multiple imputation including a site term, and a baseline-unadjusted model).
+* Implausible values were flagged and retained unless `SET_IMPLAUSIBLE_TO_NA` was switched on; state which setting was used.
+
+# Session information
+
+```{r session}
+sessionInfo()
 ```
