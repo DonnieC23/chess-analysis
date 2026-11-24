@@ -1,5 +1,5 @@
 # From the project root: Rscript code/03_primary_night.R
-# Input produced by code/01_data_prep_2.Rmd.
+# Input produced by code/01_data_prep.Rmd.
 d <- read.csv("data/derived/analysis_dataset.csv")
 stopifnot(!anyNA(d[c("subjid", "arm", "site", "pop_night_cc", "pop_itt")]),
           !anyDuplicated(d$subjid), setequal(d$arm, c("Control", "Intervention")),
