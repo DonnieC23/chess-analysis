@@ -10,7 +10,7 @@ STAT 509 final project by Yuchen Xu and Donovan Carmichael. We use participant-l
 | 2. Topic selection and proposal | [Final topic proposal](output/02_Final_Topic_Proposal.docx) |
 | 3. Current group progress update | [Edit in Overleaf](https://www.overleaf.com/project/6b0e2df2c22685ef07bd7fac) |
 
-We edit the live draft together in Overleaf and will archive the agreed final report here. The proposal records the original nighttime question. The progress update documents the revised day–night question following instructor feedback. An [earlier individual progress summary](output/Yuchen_Progress_Update.pdf) is also available.
+We edit the live draft together in Overleaf and will archive the agreed final report here. The proposal records the original nighttime question. The progress update documents the revised day–night question following instructor feedback.
 
 ## Primary question and preliminary findings
 
