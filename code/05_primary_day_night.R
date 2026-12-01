@@ -68,3 +68,17 @@ points(effects[, "estimate"], y, col=cols, pch=19, cex=1.3)
 text(par("usr")[2], y, sprintf("%.2f [%.2f, %.2f]",effects[,1],effects[,2],effects[,3]),
      pos=4, xpd=NA)
 dev.off()
+
+# Figure 2: one refit per center, in site-ID order, with the full model as reference.
+center_index <- seq_along(omit_site)
+png("output/figures/leave_one_center_out.png", width = 1800, height = 680, res = 200)
+par(mar = c(4, 4.8, 0.9, 1.1), las = 1)
+plot(center_index, omit_site, type = "n", xaxt = "n", bty = "l",
+     xlab = "Center omitted (ordered by site ID)", ylab = "",
+     ylim = range(c(-0.26, 0.15, omit_site)))
+mtext("Treatment contrast (mmHg)", side = 2, line = 3.3, las = 0)
+axis(1, at = c(1, 10, 20, 30, length(omit_site)))
+abline(h = 0, col = "grey85")
+abline(h = fixef(primary)["armIntervention"], lty = 2, col = "grey40")
+points(center_index, omit_site, pch = 19, col = "#234953")
+invisible(dev.off())
