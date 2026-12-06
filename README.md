@@ -8,11 +8,12 @@ STAT 509 final project by Yuchen Xu and Donovan Carmichael. We use participant-l
 | --- | --- |
 | 1. Initial topic ideas | [Topic ideas](output/01_Topic_Ideas.docx) |
 | 2. Topic selection and proposal | [Final topic proposal](output/02_Final_Topic_Proposal.docx) |
-| 3. Current group progress update | [Edit in Overleaf](https://www.overleaf.com/project/6b0e2df2c22685ef07bd7fac) |
+| 3. Final written report | [Read the report (PDF)](output/CHESS_Final_Written_Report.pdf) · [Edit the report in Overleaf](https://www.overleaf.com/project/6b0e2df2c22685ef07bd7fac) |
+| 4. Class presentation | [View the slides (PDF)](output/CHESS_Final_Slides.pdf) · [Edit the slides in Overleaf](https://www.overleaf.com/project/6b1314e5b0e7561057418d67) |
 
-We edit the live draft together in Overleaf and will archive the agreed final report here. The proposal records the original nighttime question. The progress update documents the revised day–night question following instructor feedback.
+The proposal records our original nighttime question. The final report and slides present the paired day–night comparison adopted after instructor feedback.
 
-## Primary question and preliminary findings
+## Primary question and findings
 
 Does the CHESS effect differ between nighttime and daytime at 12 months? The primary outcome is each participant’s nighttime mean SBP minus daytime mean SBP. We compare this paired difference across treatment arms, adjust for the same participant’s baseline day–night difference (night minus day), and fit a random intercept for center. Negative treatment contrasts indicate a larger nighttime reduction. The analysis includes 1,639 of 1,666 participants across all 41 centers, analyzed by randomized assignment. Follow-up pairs were missing for 12 of 848 intervention participants and 15 of 818 usual-care participants.
 
@@ -34,7 +35,7 @@ Open the [RStudio project](chess-analysis.Rproj) or run these commands from the 
 Rscript code/05_primary_day_night.R
 ```
 
-The [primary script](code/05_primary_day_night.R) prints the effect estimates, intervals, p-values, analysis counts, ICC, sensitivity analysis and model checks. It generates both Figure 1 above and [Figure 2, the leave-one-center-out analysis](output/figures/leave_one_center_out.png). To reproduce the earlier nighttime-only figure, run `Rscript code/04_plot_primary_night.R`; the [plot script](code/04_plot_primary_night.R) sources the [nighttime model](code/03_primary_night.R). Its [results text](output/yuchen_primary_results.txt) and [figure](output/figures/primary_night_effect.png) document that supporting comparison.
+The [primary script](code/05_primary_day_night.R) prints the effect estimates, intervals, p-values, analysis counts, ICC, sensitivity analysis and model checks. It generates both Figure 1 above and [the leave-one-center-out analysis](output/figures/leave_one_center_out.png). To reproduce the earlier nighttime-only figure, run `Rscript code/04_plot_primary_night.R`; the [plot script](code/04_plot_primary_night.R) sources the [nighttime model](code/03_primary_night.R). Its [results text](output/yuchen_primary_results.txt) and [figure](output/figures/primary_night_effect.png) document that supporting comparison.
 
 ## Data preparation and supporting files
 
@@ -45,4 +46,4 @@ The [primary script](code/05_primary_day_night.R) prints the effect estimates, i
 
 ## Progress and remaining work
 
-We prepared the data, completed the primary and sensitivity analyses, and summarized baseline characteristics and exploratory period-specific subgroup analyses. The [descriptive notebook](code/02_descriptive_summaries.Rmd) and [subgroup script](code/06_secondary_subgroups.R) document those analyses. We are integrating the sections in Overleaf and reviewing the full report together.
+We prepared the data, completed the primary and sensitivity analyses, and summarized baseline characteristics and exploratory period-specific subgroup analyses. The [descriptive notebook](code/02_descriptive_summaries.Rmd) and [subgroup script](code/06_secondary_subgroups.R) document those analyses. We maintain the editable report and presentation in Overleaf.
