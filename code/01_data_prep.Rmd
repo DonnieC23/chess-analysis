@@ -16,6 +16,9 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
 
 # 0. Purpose
 
+Earlier nighttime-only version, kept for the record. The current data preparation is
+`01_data_prep_2.Rmd`; the `03_primary_night.R` script mentioned below has been removed.
+
 Builds and verifies the analysis dataset for the CHESS trial (Dryad
 doi:10.5061/dryad.18931zdb7; NCT05605418). Formal tables and figures are in
 `02_descriptive_summaries.Rmd`. Run order: knit this file, knit 02, then

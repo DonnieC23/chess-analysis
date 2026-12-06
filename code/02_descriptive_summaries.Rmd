@@ -18,7 +18,7 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
 # 0. Purpose
 
 Descriptive statistics only: no treatment-effect estimates, confidence intervals,
-or p-values (inference is in `code/03_primary_night.R`). Input is
+or p-values (inference is in `code/05_primary_day_night.R`). Input is
 `data/derived/analysis_dataset.rds` from `01_data_prep_2.Rmd`.
 
 * CHESS randomized **healthcare centers**, so participants within a center are correlated. Pooled summaries below ignore this.

@@ -1,5 +1,5 @@
 # From the project root: Rscript code/06_secondary_subgroups.R
-# Input produced by code/01_data_prep_2.Rmd (same file as 03_primary_night.R).
+# Input produced by code/01_data_prep_2.Rmd (same file as 05_primary_day_night.R).
 #
 # Purpose: secondary / exploratory analyses from the proposal, using the SAME
 # model as the primary analysis (baseline-adjusted, random intercept for center,

@@ -34,7 +34,7 @@ Run these steps from the repository root with R (nlme, rmarkdown and here packag
 1. `Rscript -e 'rmarkdown::render("code/01_data_prep_2.Rmd")'` builds the [analysis-ready CSV](data/derived/analysis_dataset.csv) from the raw Dryad file.
 2. `Rscript code/05_primary_day_night.R` prints the primary and supporting estimates, ICC, GEE and leave-one-center-out sensitivity analyses, model checks and the missing-outcome scenarios for the 27 participants without follow-up. It writes Figure 1 above and [the leave-one-center-out figure](output/figures/leave_one_center_out.png).
 3. `python3 code/07_report_tables.py` produces the participant flow and baseline tables, the covariate-adjusted sensitivity analysis and the exploratory diabetes and age-group subgroup results in the primary analysis set.
-4. `Rscript code/08_plot_subgroups_slides.R`, run beside the report's `main.tex`, draws the subgroup forest plot used in the slides from the report's estimates.
+4. `Rscript code/08_plot_subgroups_slides.R path/to/main.tex` reads the subgroup estimates from the report source and draws the [subgroup forest plot](output/figures/secondary_subgroup_forest_wide.png) used in the slides.
 
 ## Data preparation and supporting files
 

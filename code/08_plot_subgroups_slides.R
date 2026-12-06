@@ -1,6 +1,8 @@
-# Run beside main.tex: Rscript plot_subgroups_slides.R
+# From the repository root: Rscript code/08_plot_subgroups_slides.R path/to/main.tex
 # Plot the report's published subgroup estimates and 95% CIs without refitting.
-report <- readLines("main.tex", warn = FALSE)
+args <- commandArgs(trailingOnly = TRUE)
+if (length(args) != 1L) stop("Supply the path to the report's main.tex.")
+report <- readLines(args[1], warn = FALSE)
 start <- grep("^Nighttime SBP & Diabetes: No", report)
 stopifnot(length(start) == 1)
 rows <- report[start:(start + 14)]
@@ -14,7 +16,7 @@ group <- vapply(fields, function(x) trimws(x[2]), character(1))
 stopifnot(length(estimate) == 14, identical(group[1:7], group[8:14]),
           all(ci[,1] <= estimate & estimate <= ci[,2]))
 labels <- sub(" y$", "", gsub("--", "\u2013", group[1:7], fixed = TRUE))
-png("secondary_subgroup_forest_wide.png", width = 2100, height = 820,
+png("output/figures/secondary_subgroup_forest_wide.png", width = 2100, height = 820,
     res = 175, bg = "white")
 layout(matrix(c(1, 2), nrow = 1), widths = c(1.24, 1))
 par(oma = c(2.6, 0.2, 0.3, 0.3), family = "sans")
