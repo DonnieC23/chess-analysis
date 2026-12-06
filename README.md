@@ -8,11 +8,12 @@ STAT 509 final project by Yuchen Xu and Donovan Carmichael. We use participant-l
 | --- | --- |
 | 1. Initial topic ideas | [Topic ideas](output/01_Topic_Ideas.docx) |
 | 2. Topic selection and proposal | [Final topic proposal](output/02_Final_Topic_Proposal.docx) |
-| 3. Current group progress update | [Edit in Overleaf](https://www.overleaf.com/project/6b0e2df2c22685ef07bd7fac) |
+| 3. Final written report | [Read the report (PDF)](output/CHESS_Final_Written_Report.pdf) · [Edit the report in Overleaf](https://www.overleaf.com/project/6b0e2df2c22685ef07bd7fac) |
+| 4. Class presentation | [View the slides (PDF)](output/CHESS_Final_Slides.pdf) · [Edit the slides in Overleaf](https://www.overleaf.com/project/6b1314e5b0e7561057418d67) |
 
-We edit the live draft together in Overleaf and will archive the agreed final report here. The proposal records the original nighttime question. The progress update documents the revised day–night question following instructor feedback. An [earlier individual progress summary](output/Yuchen_Progress_Update.pdf) is also available.
+The proposal records our original nighttime question. The final report and slides present the paired day–night comparison adopted after instructor feedback.
 
-## Primary question and preliminary findings
+## Primary question and findings
 
 Does the CHESS effect differ between nighttime and daytime at 12 months? The primary outcome is each participant’s nighttime mean SBP minus daytime mean SBP. We compare this paired difference across treatment arms, adjust for the same participant’s baseline day–night difference (night minus day), and fit a random intercept for center. Negative treatment contrasts indicate a larger nighttime reduction. The analysis includes 1,639 of 1,666 participants across all 41 centers, analyzed by randomized assignment. Follow-up pairs were missing for 12 of 848 intervention participants and 15 of 818 usual-care participants.
 
@@ -28,19 +29,20 @@ CHESS participants had lower mean SBP in both periods. The direct comparison gav
 
 ## Reproduce the results
 
-Run from the repository root with R (nlme, rmarkdown) and Python installed:
+Run these steps from the repository root with R (nlme, rmarkdown and here packages) and Python 3 installed. The analysis-ready CSV is included, so step 1 is optional.
 
-1. Knit `code/01_data_prep_2.Rmd` to build `data/derived/analysis_dataset.csv` from the raw Dryad file. The dataset is already included, so this step is optional.
-2. `Rscript code/05_primary_day_night.R` prints the primary and supporting estimates, ICC, GEE and leave-one-center-out sensitivity analyses, model checks and the missing-outcome scenarios for the 27 participants without follow-up. It writes [Figure 1](output/figures/day_night_effects.png) and [Figure 2](output/figures/leave_one_center_out.png).
-3. `python code/07_report_tables.py` produces the participant flow and baseline tables, the covariate-adjusted sensitivity analysis and the subgroup results.
+1. `Rscript -e 'rmarkdown::render("code/01_data_prep_2.Rmd")'` builds the [analysis-ready CSV](data/derived/analysis_dataset.csv) from the raw Dryad file.
+2. `Rscript code/05_primary_day_night.R` prints the primary and supporting estimates, ICC, GEE and leave-one-center-out sensitivity analyses, model checks and the missing-outcome scenarios for the 27 participants without follow-up. It writes Figure 1 above and [the leave-one-center-out figure](output/figures/leave_one_center_out.png).
+3. `python3 code/07_report_tables.py` produces the participant flow and baseline tables, the covariate-adjusted sensitivity analysis and the exploratory diabetes and age-group subgroup results in the primary analysis set.
+4. `Rscript code/08_plot_subgroups_slides.R`, run beside the report's `main.tex`, draws the subgroup forest plot used in the slides from the report's estimates.
 
 ## Data preparation and supporting files
 
 - [Raw trial CSV](data/raw/CHESS_database_revise.csv) and [Dryad variable descriptions](data/dryad_data_README.md).
-- [Data preparation notebook](code/01_data_prep.Rmd), which creates the [analysis-ready CSV](data/derived/analysis_dataset.csv) and [R dataset](data/derived/analysis_dataset.rds).
+- [Data preparation notebook](code/01_data_prep_2.Rmd), which creates the [analysis-ready CSV](data/derived/analysis_dataset.csv) and [R dataset](data/derived/analysis_dataset.rds).
 - [Data dictionary](output/data_dictionary.csv), [cleaning log](output/data_cleaning_log.csv), [flagged rows](output/data_quality_flagged_rows.csv), and [source traceability](output/tables/traceability.csv).
 - [Participant flow](output/tables/flow_counts.csv), [baseline standardized differences](output/baseline_smd.csv), [missingness summaries](output/tables/) and [missingness figure](output/figures/missing_upset.png).
 
 ## Progress and remaining work
 
-We prepared the data, completed the primary and sensitivity analyses, and summarized baseline characteristics and exploratory period-specific subgroup analyses. The [descriptive notebook](code/02_descriptive_summaries.Rmd) and [subgroup script](code/06_secondary_subgroups.R) document those analyses. We are integrating the sections in Overleaf and reviewing the full report together.
+We prepared the data, completed the primary and sensitivity analyses, and summarized baseline characteristics and exploratory period-specific subgroup analyses. The [report tables script](code/07_report_tables.py) produces those analyses for the report. The earlier [descriptive notebook](code/02_descriptive_summaries.Rmd) and [subgroup script](code/06_secondary_subgroups.R) used period-specific analysis sets. We maintain the editable report and presentation in Overleaf.
