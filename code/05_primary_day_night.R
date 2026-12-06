@@ -1,5 +1,7 @@
-# STAT 509: revised primary analysis after proposal feedback.
+# STAT 509: primary day-night analysis, supporting models and sensitivity checks.
 # Run from the project root: Rscript code/05_primary_day_night.R
+# Prints the primary, supporting and sensitivity estimates and writes
+# output/figures/day_night_effects.png and output/figures/leave_one_center_out.png.
 library(nlme)
 d <- read.csv("data/derived/analysis_dataset.csv")
 vars <- c("night_sbp_0", "day_sbp_0", "night_sbp_12", "day_sbp_12")
@@ -50,6 +52,26 @@ omit_site <- sapply(levels(a$site), function(id) {
 print(range(omit_site))
 print(summary(fit_model(gap12 ~ arm + gap0 + I(gap0^2)))$tTable["I(gap0^2)", ])
 print(tapply(resid(primary, type = "normalized"), a$arm, sd))
+
+# Missing month-12 gaps (Appendix B): refit the primary model to all randomized
+# participants after filling each missing gap with its fitted prediction, shifted
+# by -5, 0 or +5 mmHg for CHESS and the opposite amount for usual care.
+itt <- subset(d, pop_itt)
+itt$arm <- factor(itt$arm, levels = levels(a$arm))
+itt$site <- factor(itt$site, levels = levels(a$site))
+itt$gap0 <- itt$night_sbp_0 - itt$day_sbp_0
+itt$gap12 <- itt$night_sbp_12 - itt$day_sbp_12
+miss <- is.na(itt$gap12)
+stopifnot(sum(miss) == nrow(itt) - nrow(a), !anyNA(itt$gap0))
+pred <- predict(primary, newdata = itt[miss, ], level = 1)
+scenarios <- sapply(c(-5, 0, 5), function(shift) {
+  filled <- itt
+  filled$gap12[miss] <- pred + shift * ifelse(itt$arm[miss] == "Intervention", 1, -1)
+  fixef(fit_model(gap12 ~ arm + gap0, filled))[["armIntervention"]]
+})
+names(scenarios) <- c("CHESS -5 / usual +5", "prediction", "CHESS +5 / usual -5")
+print(c(n_itt = nrow(itt), n_missing = sum(miss)))
+print(scenarios)
 
 png("output/figures/day_night_effects.png", width=1800, height=820, res=160)
 par(mar=c(4.7,9,3.5,10), las=1)
