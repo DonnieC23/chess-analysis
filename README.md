@@ -29,7 +29,13 @@ CHESS participants had lower mean SBP in both periods. The direct comparison gav
 
 ## Reproduce the results
 
-Run these steps from the repository root with R (nlme, rmarkdown and here packages) and Python 3 installed. The analysis-ready CSV is included, so step 1 is optional.
+Run these steps from the repository root with R and Python 3 installed. The analysis-ready CSV is included, so step 1 is optional. Install the R packages once:
+
+```r
+install.packages(c("nlme", "rmarkdown", "knitr", "here", "tidyverse", "janitor", "naniar", "UpSetR", "skimr", "digest"))
+```
+
+Step 2 needs only nlme and step 4 only base R. Step 1 uses the remaining packages and needs pandoc to render, which RStudio includes.
 
 1. `Rscript -e 'rmarkdown::render("code/01_data_prep_2.Rmd")'` builds the [analysis-ready CSV](data/derived/analysis_dataset.csv) from the raw Dryad file.
 2. `Rscript code/05_primary_day_night.R` prints the primary and supporting estimates, ICC, GEE and leave-one-center-out sensitivity analyses, model checks and the missing-outcome scenarios for the 27 participants without follow-up. It writes Figure 1 above and [the leave-one-center-out figure](output/figures/leave_one_center_out.png).
