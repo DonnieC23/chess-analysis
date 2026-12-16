@@ -3,6 +3,7 @@
 # Prints the primary, supporting and sensitivity estimates and writes
 # output/figures/day_night_effects.png and output/figures/leave_one_center_out.png.
 library(nlme)
+library(mice)
 d <- read.csv("data/derived/analysis_dataset.csv")
 vars <- c("night_sbp_0", "day_sbp_0", "night_sbp_12", "day_sbp_12")
 stopifnot(!anyNA(d[c("subjid", "site", "arm", "pop_itt", "pop_night_cc", "pop_day_cc")]),
@@ -72,6 +73,43 @@ scenarios <- sapply(c(-5, 0, 5), function(shift) {
 names(scenarios) <- c("CHESS -5 / usual +5", "prediction", "CHESS +5 / usual -5")
 print(c(n_itt = nrow(itt), n_missing = sum(miss)))
 print(scenarios)
+# Multiple imputation of missing month-12 night and day SBP (ITT, 50 imputations).
+# Imputed separately by arm; site enters as a predictor to respect clustering.
+mi_vars <- c("night_sbp_12", "day_sbp_12", "night_sbp_0", "day_sbp_0",
+             "dm", "age_group", "site")
+mi_dat <- itt[mi_vars]
+mi_dat$site <- factor(as.character(itt$site))
+mi_dat$dm <- factor(mi_dat$dm)
+mi_dat$age_group <- factor(mi_dat$age_group)
+stopifnot(!anyNA(mi_dat[c("night_sbp_0", "day_sbp_0", "dm", "age_group", "site")]))
+M <- 50
+imp <- lapply(split(mi_dat, itt$arm), function(x)
+  mice(droplevels(x), m = M, seed = 20261216, printFlag = FALSE,
+       method = c("norm", "norm", rep("", 5))))
+mi_fit <- sapply(seq_len(M), function(k) {
+  z <- do.call(rbind, lapply(names(imp), function(g)
+    cbind(complete(imp[[g]], k), arm = g)))
+  z$arm <- factor(z$arm, levels = c("Control", "Intervention"))
+  z$gap0 <- z$night_sbp_0 - z$day_sbp_0
+  z$gap12 <- z$night_sbp_12 - z$day_sbp_12
+  f <- fit_model(gap12 ~ arm + gap0, z)
+  c(est = fixef(f)[["armIntervention"]], var = vcov(f)["armIntervention", "armIntervention"])
+})
+q <- mean(mi_fit["est", ])
+se_mi <- sqrt(mean(mi_fit["var", ]) + (1 + 1/M) * var(mi_fit["est", ]))
+w <- qt(.975, nlevels(a$site) - 2) * se_mi
+mi_result <- c(estimate = q, lower = q - w, upper = q + w,
+               p = 2 * pt(-abs(q / se_mi), nlevels(a$site) - 2))
+print(rbind("Complete case" = effects["Night minus day", ], "Multiple imputation" = mi_result))
+
+# Tipping point: opposing shift (mmHg) applied to missing gaps
+shifts <- seq(-70, 70, by = 10)
+tipping <- sapply(shifts, function(s) {
+  filled <- itt
+  filled$gap12[miss] <- pred + s * ifelse(itt$arm[miss] == "Intervention", 1, -1)
+  fixef(fit_model(gap12 ~ arm + gap0, filled))[["armIntervention"]]
+})
+print(data.frame(shift = shifts, contrast = round(tipping, 2)))
 
 png("output/figures/day_night_effects.png", width=1800, height=820, res=160)
 par(mar=c(4.7,9,3.5,10), las=1)
