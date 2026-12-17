@@ -109,6 +109,35 @@ d %>% group_by(Arm = arm) %>%
   kable(caption = "Participant flow into the primary analysis set, by arm")
 ```
 
+## Report Table 1. Paired participant flow
+
+```{r report-flow}
+paired <- itt %>%
+  filter(pop_night_cc, pop_day_cc) %>%
+  mutate(gap0 = night_sbp_0 - day_sbp_0)
+
+paired_flow <- function(data) {
+  paired <- data$pop_night_cc & data$pop_day_cc
+  excluded <- sum(!paired)
+  c(n_distinct(data$site), nrow(data),
+    sum(complete.cases(data[c("night_sbp_0", "day_sbp_0")])),
+    sum(complete.cases(data[c("night_sbp_12", "day_sbp_12")])),
+    sprintf("%d (%.1f)", excluded, 100 * excluded / nrow(data)),
+    sum(paired), n_distinct(data$site[paired]))
+}
+
+report_table_1 <- tibble(
+  Item = c("Centers randomized", "Participants randomized (ITT)",
+           "Baseline night and day SBP observed", "Month-12 night and day SBP observed",
+           "Excluded from primary set, n (%)", "Primary analysis set",
+           "Centers contributing to primary set"),
+  CHESS = paired_flow(filter(itt, arm == "Intervention")),
+  `Usual care` = paired_flow(filter(itt, arm == "Control")),
+  Total = paired_flow(itt)
+)
+kable(report_table_1, caption = "Table 1. Participant flow into the primary analysis set")
+```
+
 # 2. Cluster structure and crude ICC
 
 Unequal cluster sizes and a high ICC both inflate the design effect
@@ -159,7 +188,20 @@ t1_itt <- make_table1(itt, "arm", conts, cats)
 show_t1(t1_itt, "Baseline characteristics, ITT. Mean (SD) or n (%). * = |SMD| > 0.10")
 ```
 
-## 3.2 With vs without 12-month night SBP
+## 3.2 Report Table 2. Baseline characteristics in the paired analysis set
+
+```{r report-baseline}
+paired_conts <- c("bmi", "office_sbp_0", "night_sbp_0", "day_sbp_0",
+                 "gap0", "night_dbp_0", "day_dbp_0", "hr_0")
+coded <- c("gender", "edugp", "mar")
+paired_cats <- c("age_group", coded, setdiff(cats, c("age_group", coded)))
+
+report_table_2 <- make_table1(paired, "arm", paired_conts, paired_cats) %>%
+  filter(variable != "N", !(variable %in% coded) | level == "1")
+show_t1(report_table_2, "Table 2. Baseline characteristics in the paired analysis set")
+```
+
+## 3.3 With vs without 12-month night SBP
 
 Differences show who was lost to follow-up, which is informal evidence on
 whether missingness depends on observed characteristics (relevant to the
@@ -289,6 +331,8 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 walk2(list(table1_itt = t1_itt, table1_followup = t1_fu, site_summary = site_tab),
       c("table1_itt", "table1_followup", "site_summary"),
       ~ write_csv(.x, file.path(out_dir, paste0(.y, ".csv"))))
+write_csv(report_table_1, file.path(out_dir, "report_table_1.csv"))
+write_csv(report_table_2, file.path(out_dir, "report_table_2.csv"))
 cat("Tables saved to", out_dir, "\n")
 ```
 
