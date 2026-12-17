@@ -1,6 +1,6 @@
 # CHESS hypertension trial analysis
 
-STAT 509 final project by Yuchen Xu and Donovan Carmichael. We use participant-level data from the CHESS cluster-randomized trial to study whether a digital hypertension intervention affected nighttime and daytime systolic blood pressure (SBP) differently after 12 months. Healthcare centers were randomized to CHESS or usual care. The original trial studied change in 24-hour mean ambulatory SBP. [Trial registration](https://clinicaltrials.gov/study/NCT05605418) · [Dryad dataset](https://doi.org/10.5061/dryad.18931zdb7)
+STAT 509 final project by Yuchen Xu and Donovan Carmichael. We use participant-level data from the CHESS cluster-randomized trial to study whether a digital hypertension intervention affected nighttime and daytime systolic blood pressure (SBP) differently after 12 months. Healthcare centers were randomized to CHESS or usual care. The original trial studied change in 24-hour mean ambulatory SBP. ClinicalTrials.gov lists the phase as **Not Applicable**. The trial was **phase III–like in purpose**, evaluating the program’s effectiveness in routine primary care after pilot evaluation. [Trial registration](https://clinicaltrials.gov/study/NCT05605418) · [Design protocol](https://doi.org/10.1016/j.ahj.2024.03.018) · [Dryad dataset](https://doi.org/10.5061/dryad.18931zdb7)
 
 ## Course documents
 
@@ -23,24 +23,27 @@ Does the CHESS effect differ between nighttime and daytime at 12 months? The pri
 | Supporting: nighttime SBP | −5.86 (−7.96 to −3.75) | <0.001 |
 | Supporting: daytime SBP | −5.76 (−7.73 to −3.78) | <0.001 |
 
-CHESS participants had lower mean SBP in both periods. The direct comparison gave little evidence that the treatment effect differed by period. The primary adjusted intracluster correlation was 0.0062. A working-independence GEE with center-robust uncertainty yielded −0.06 mmHg (95% CI −1.09 to 0.97). Both models use the same observed pairs. Missing follow-up could bias both estimates if it depended on unobserved BP.
+CHESS participants had lower mean SBP in both periods. The direct comparison gave little evidence that the treatment effect differed by period. The primary adjusted intracluster correlation was 0.0062. A working-independence GEE with center-robust uncertainty yielded −0.06 mmHg (95% CI −1.09 to 0.97). Both models use the same observed pairs. The 95% CI allows up to 1.10 mmHg greater lowering at night or 1.00 mmHg greater lowering during the day. A formal equivalence conclusion would require a prespecified, clinically justified margin.
+
+Multiple imputation included all 1,666 randomized participants and estimated the day–night contrast at −0.07 mmHg (95% CI −1.14 to 0.99). A separate exploratory sensitivity analysis shifted the predicted gaps for the 27 participants with missing follow-up by ±5 mmHg in opposite directions by arm and refit the primary model. A 5 mmHg shift is about half the residual standard deviation of the gap (9.4 mmHg). We also examined shifts from −70 to +70 mmHg and used 2 mmHg as a post hoc benchmark for interpreting the change in the estimated contrast.
 
 ![Adjusted treatment effects on the paired outcome and each period](output/figures/day_night_effects.png)
 
 ## Reproduce the results
 
-Run these steps from the repository root with R and Python 3 installed. The analysis-ready CSV is included, so step 1 is optional. Install the R packages once:
+Run these steps from the repository root. The analysis-ready CSV is included, so data preparation is optional. Install the R packages once.
 
 ```r
-install.packages(c("nlme", "rmarkdown", "knitr", "here", "tidyverse", "janitor", "naniar", "UpSetR", "skimr", "digest"))
+install.packages(c("nlme", "mice", "ggplot2", "rmarkdown", "knitr", "here",
+                   "tidyverse", "janitor", "naniar", "UpSetR", "skimr", "digest"))
 ```
 
-Step 2 needs only nlme and step 4 only base R. Step 1 uses the remaining packages and needs pandoc to render, which RStudio includes.
+1. `Rscript -e 'rmarkdown::render("code/01_data_prep_2.Rmd")'` builds the [analysis-ready CSV](data/derived/analysis_dataset.csv) from the raw Dryad file. Rendering requires Pandoc, which RStudio includes.
+2. `Rscript code/05_primary_day_night.R` prints the primary and period-specific estimates, ICC, center-robust GEE, leave-one-center-out analysis, and model checks. It also runs the missing-outcome refits, the multiple-imputation ITT analysis, and the tipping-point analysis. It writes the [primary effect figure](output/figures/day_night_effects.png) and [leave-one-center-out figure](output/figures/leave_one_center_out.png).
+3. `Rscript code/06_secondary_subgroups.R` generates the exploratory diabetes and age-group estimates, interaction tests and cell counts in [`output/tables`](output/tables/) and the [subgroup forest plot](output/figures/secondary_subgroup_forest.png). The reduced model for the likelihood-ratio interaction test retains the subgroup main effect.
+4. `Rscript code/08_plot_subgroups_slides.R path/to/main.tex` reads the subgroup estimates from the report’s LaTeX source and generates the [wide subgroup figure](output/figures/secondary_subgroup_forest_wide.png) for the slides.
 
-1. `Rscript -e 'rmarkdown::render("code/01_data_prep_2.Rmd")'` builds the [analysis-ready CSV](data/derived/analysis_dataset.csv) from the raw Dryad file.
-2. `Rscript code/05_primary_day_night.R` prints the primary and supporting estimates, ICC, GEE and leave-one-center-out sensitivity analyses, model checks and the missing-outcome scenarios for the 27 participants without follow-up. It writes Figure 1 above and [the leave-one-center-out figure](output/figures/leave_one_center_out.png).
-3. `python3 code/07_report_tables.py` produces the participant flow and baseline tables, the covariate-adjusted sensitivity analysis and the exploratory diabetes and age-group subgroup results in the primary analysis set.
-4. `Rscript code/08_plot_subgroups_slides.R path/to/main.tex` reads the subgroup estimates from the report source and draws the [subgroup forest plot](output/figures/secondary_subgroup_forest_wide.png) used in the slides.
+The [descriptive notebook](code/02_descriptive_summaries.Rmd) provides supporting summaries. Reproducing the report’s full paired baseline table, the sensitivity analysis with five additional baseline covariates, and the loss-to-follow-up tests (logistic GEE and center-level permutation test) still requires additional code.
 
 ## Data preparation and supporting files
 
@@ -49,6 +52,6 @@ Step 2 needs only nlme and step 4 only base R. Step 1 uses the remaining package
 - [Data dictionary](output/data_dictionary.csv), [cleaning log](output/data_cleaning_log.csv), [flagged rows](output/data_quality_flagged_rows.csv), and [source traceability](output/tables/traceability.csv).
 - [Participant flow](output/tables/flow_counts.csv), [baseline standardized differences](output/baseline_smd.csv), [missingness summaries](output/tables/) and [missingness figure](output/figures/missing_upset.png).
 
-## Progress and remaining work
+## Editable report and slides
 
-We prepared the data, completed the primary and sensitivity analyses, and summarized baseline characteristics and exploratory period-specific subgroup analyses. The [report tables script](code/07_report_tables.py) produces those analyses for the report. The earlier [descriptive notebook](code/02_descriptive_summaries.Rmd) and [subgroup script](code/06_secondary_subgroups.R) used period-specific analysis sets. We maintain the editable report and presentation in Overleaf.
+We maintain the report and presentation in Overleaf. See the course documents above for the editable projects and PDF copies.
