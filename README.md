@@ -43,9 +43,23 @@ install.packages(c("nlme", "mice", "geepack", "ggplot2", "rmarkdown", "knitr",
 3. `Rscript code/05_primary_day_night.R` prints the primary and period-specific estimates, ICC, center-robust GEE, leave-one-center-out analysis, and model checks. It also runs the missing-outcome refits, the multiple-imputation ITT analysis, and the tipping-point analysis. It writes the [primary effect figure](output/figures/day_night_effects.png) and [leave-one-center-out figure](output/figures/leave_one_center_out.png).
 4. `Rscript code/06_secondary_subgroups.R` reproduces Appendix A of the report (Tables 6–8 and Figure 3), including the exploratory diabetes and age-group estimates, interaction tests and cell counts in [`output/tables`](output/tables/) and the [subgroup forest plot](output/figures/secondary_subgroup_forest.png). The reduced model for the likelihood-ratio interaction test retains the subgroup main effect.
 5. `Rscript code/07_sensitivity_checks.R` prints the five-covariate sensitivity estimates for nighttime, daytime and the paired contrast. It also reproduces the loss-to-follow-up rates, the exchangeable logistic GEE, and the exact two-sided center-level permutation test. The permutation comparison preserves the number of centers in each arm and uses the difference in participant loss rates.
-6. `Rscript code/08_plot_subgroups_slides.R path/to/main.tex` reads the subgroup estimates from the report’s LaTeX source and generates the [wide subgroup figure](output/figures/secondary_subgroup_forest_wide.png) for the slides.
+### Written report tables and figures
 
-Appendix B of the editable report lists the commands for reproducing the report tables and figures.
+| Report item | Output | Script |
+| --- | --- | --- |
+| Table 1 | Participant flow | [`02_descriptive_summaries.Rmd`](code/02_descriptive_summaries.Rmd) |
+| Table 2 | Paired baseline characteristics and SMDs | [`02_descriptive_summaries.Rmd`](code/02_descriptive_summaries.Rmd) |
+| Table 3 | Primary and period-specific treatment effects | [`05_primary_day_night.R`](code/05_primary_day_night.R) |
+| Table 4 | Complete-case and multiple-imputation estimates | [`05_primary_day_night.R`](code/05_primary_day_night.R) |
+| Table 5 | Missing-outcome tipping-point analysis | [`05_primary_day_night.R`](code/05_primary_day_night.R) |
+| Table 6 | Exploratory subgroup interaction tests | [`06_secondary_subgroups.R`](code/06_secondary_subgroups.R) |
+| Table 7 | Treatment effects within subgroups | [`06_secondary_subgroups.R`](code/06_secondary_subgroups.R) |
+| Table 8 | Subgroup cell counts | [`06_secondary_subgroups.R`](code/06_secondary_subgroups.R) |
+| Figure 1 | [Primary and period-specific treatment effects](output/figures/day_night_effects.png) | [`05_primary_day_night.R`](code/05_primary_day_night.R) |
+| Figure 2 | [Leave-one-center-out sensitivity analysis](output/figures/leave_one_center_out.png) | [`05_primary_day_night.R`](code/05_primary_day_night.R) |
+| Figure 3 | [Exploratory subgroup forest plot](output/figures/secondary_subgroup_forest.png) | [`06_secondary_subgroups.R`](code/06_secondary_subgroups.R) |
+
+The subgroup script also generates the [wide version of Figure 3](output/figures/secondary_subgroup_forest_wide.png) for the slides.
 
 ## Data preparation and supporting files
 

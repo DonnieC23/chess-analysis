@@ -26,7 +26,7 @@ Expected layout (paths are relative to the project root via `here`):
 project/
   data/raw/CHESS_database_revise.csv      # untouched Dryad file
   data/derived/                           # written by this document
-  01_data_prep.Rmd
+  code/01_data_prep_2.Rmd
 ```
 
 # 1. Packages

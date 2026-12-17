@@ -192,3 +192,36 @@ fig <- ggplot(pl, aes(x = estimate, y = label)) +
        subtitle = "Mixed model with center random intercept, adjusted for baseline; 95% CI") +
   theme_bw()
 ggsave("output/figures/secondary_subgroup_forest.png", fig, width = 8, height = 6, dpi = 150)
+
+# Wide presentation version of the same subgroup estimates as report Figure 3.
+night <- subset(pl, outcome == "Nighttime SBP")
+day <- subset(pl, outcome == "Daytime SBP")
+stopifnot(identical(night$subgroup, day$subgroup), nrow(night) == 7)
+wide <- rbind(night, day)
+estimate <- round(wide$estimate, 2)
+ci <- round(cbind(wide$lower, wide$upper), 2)
+labels <- ifelse(night$modifier == "Diabetes",
+                 paste0("Diabetes: ", night$subgroup),
+                 paste("Age", sub("-", "\u2013", night$subgroup, fixed = TRUE)))
+png("output/figures/secondary_subgroup_forest_wide.png", width = 2100, height = 820,
+    res = 175, bg = "white")
+layout(matrix(c(1, 2), nrow = 1), widths = c(1.24, 1))
+par(oma = c(2.6, 0.2, 0.3, 0.3), family = "sans")
+for (panel in 1:2) {
+  idx <- if (panel == 1) 1:7 else 8:14
+  par(mar = c(1.8, if (panel == 1) 6.8 else 0.8, 2.3, 0.7))
+  y <- c(7.4, 6.4, 5, 4, 3, 2, 1)
+  plot.new()
+  plot.window(xlim = c(-17, 3), ylim = c(0.5, 8), xaxs = "i", yaxs = "i")
+  abline(v = c(-15,-10,-5), col = "grey90")
+  abline(v = 0, lty = 2, col = "grey40")
+  segments(ci[idx,1], y, ci[idx,2], y, lwd = 2, col = "#254b70")
+  points(estimate[idx], y, pch = 19, cex = 1.2, col = "#254b70")
+  axis(1, at = c(-15,-10,-5,0), tck = -0.025, mgp = c(2,0.35,0))
+  if (panel == 1) axis(2, at = y, labels = labels, las = 1, tick = FALSE,
+                       mgp = c(3,0.35,0))
+  title(c("Nighttime SBP", "Daytime SBP")[panel], line = 0.5)
+}
+mtext("Adjusted CHESS minus usual-care difference (mmHg), with 95% CI",
+      side = 1, outer = TRUE, line = 0.55)
+invisible(dev.off())
