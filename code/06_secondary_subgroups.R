@@ -131,7 +131,7 @@ for (o in outcomes) {
     }
     
     G  <- nlevels(a$site)
-    f0 <- y12 ~ arm + y0
+    f0 <- y12 ~ arm + mod + y0
     f1 <- y12 ~ arm * mod + y0
     
     # (i) Mixed model: random intercept for center (primary-model method)
