@@ -40,11 +40,11 @@ install.packages(c("nlme", "mice", "geepack", "ggplot2", "rmarkdown", "knitr",
 
 1. `Rscript -e 'rmarkdown::render("code/01_data_prep_2.Rmd")'` builds the [analysis-ready CSV](data/derived/analysis_dataset.csv) from the raw Dryad file. Rendering requires Pandoc, which RStudio includes.
 2. `Rscript code/05_primary_day_night.R` prints the primary and period-specific estimates, ICC, center-robust GEE, leave-one-center-out analysis, and model checks. It also runs the missing-outcome refits, the multiple-imputation ITT analysis, and the tipping-point analysis. It writes the [primary effect figure](output/figures/day_night_effects.png) and [leave-one-center-out figure](output/figures/leave_one_center_out.png).
-3. `Rscript code/06_secondary_subgroups.R` generates the exploratory diabetes and age-group estimates, interaction tests and cell counts in [`output/tables`](output/tables/) and the [subgroup forest plot](output/figures/secondary_subgroup_forest.png). The reduced model for the likelihood-ratio interaction test retains the subgroup main effect.
+3. `Rscript code/06_secondary_subgroups.R` reproduces Appendix A of the report (Tables 6–8 and Figure 3), including the exploratory diabetes and age-group estimates, interaction tests and cell counts in [`output/tables`](output/tables/) and the [subgroup forest plot](output/figures/secondary_subgroup_forest.png). The reduced model for the likelihood-ratio interaction test retains the subgroup main effect.
 4. `Rscript code/07_sensitivity_checks.R` prints the five-covariate sensitivity estimates for nighttime, daytime and the paired contrast. It also reproduces the loss-to-follow-up rates, the exchangeable logistic GEE, and the exact two-sided center-level permutation test. The permutation comparison preserves the number of centers in each arm and uses the difference in participant loss rates.
 5. `Rscript code/08_plot_subgroups_slides.R path/to/main.tex` reads the subgroup estimates from the report’s LaTeX source and generates the [wide subgroup figure](output/figures/secondary_subgroup_forest_wide.png) for the slides.
 
-The [descriptive notebook](code/02_descriptive_summaries.Rmd) provides supporting summaries. Reproducing the report’s full paired baseline table (Table 2) still requires additional code.
+The [descriptive notebook](code/02_descriptive_summaries.Rmd) provides supporting summaries. The script to generate the full paired baseline characteristics table (Table 2) is pending. Appendix B of the editable report lists the commands for the available report analyses.
 
 ## Data preparation and supporting files
 
